@@ -24,10 +24,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "original"))
 from prep import env, filt  # noqa: E402  archived envelope + filter
 
 import scipy.signal as s  # noqa: E402
+from scipy.ndimage import gaussian_filter1d  # noqa: E402
 
 SR = 48000
 PRE, POST = 12, 60          # ms of audio kept around each peak
-MATCH_MS = 40               # keydown <-> peak tolerance after offset correction
+MATCH_MS = 25               # keydown <-> peak tolerance after offset correction
 MIN_GAP_MS = 42             # two presses closer than this are one press (as in train.py)
 
 
@@ -80,16 +81,13 @@ def label_peaks(rec, keys):
     """Match logged keydowns (ms on the audio clock) to detected peaks.
 
     Estimates the constant browser-to-audio clock offset first, then assigns each
-    keydown to its nearest free peak within MATCH_MS. Returns {peak index: key}.
+    keydown to its nearest free peak within MATCH_MS. Returns ({peak index: key}, offset).
     """
     downs = [k for k in keys if k.get("type", "down") == "down"]
     t = np.array([k["ms"] for k in downs], float)
     if not len(t) or not len(rec.p):
         return {}, 0.0
-    d = rec.p[None, :] - t[:, None]
-    nearest = d[np.arange(len(t)), np.abs(d).argmin(1)]
-    close = nearest[np.abs(nearest) < 120]
-    offset = float(np.median(close)) if len(close) else 0.0
+    offset = estimate_offset(rec.p, t)
     pairs = sorted((abs(rec.p[j] - t[i] - offset), i, j) for i in range(len(t))
                    for j in np.where(np.abs(rec.p - t[i] - offset) <= MATCH_MS)[0])
     used_k, used_p, lab = set(), set(), {}
@@ -97,6 +95,21 @@ def label_peaks(rec, keys):
         if i not in used_k and j not in used_p:
             used_k.add(i); used_p.add(j); lab[int(j)] = norm_key(downs[i]["key"])
     return lab, offset
+
+
+def estimate_offset(peaks, t, lo=-250, hi=250):
+    """Typical delay (ms) from a logged keydown to its sound.
+
+    Uses the mode of every peak-minus-keydown gap within (lo, hi), not the nearest
+    peak: in fast typing the nearest peak is often a neighbouring key or a release,
+    which dragged the old median estimate to +8 ms when the Mac's built-in mic
+    actually lags the key events by ~58 ms.
+    """
+    rel = np.concatenate([peaks[(peaks > x + lo) & (peaks < x + hi)] - x for x in t]) if len(t) else []
+    if not len(rel):
+        return 0.0
+    h = gaussian_filter1d(np.bincount((np.asarray(rel) - lo).astype(int), minlength=hi - lo).astype(float), 3)
+    return float(h.argmax() + lo)
 
 
 def norm_key(k):

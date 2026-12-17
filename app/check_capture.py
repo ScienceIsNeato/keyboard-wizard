@@ -16,9 +16,11 @@ import scipy.signal as s
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "original"))
 from prep import env, filt  # noqa: E402  (archived detector)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from decoder.acoustic import estimate_offset  # noqa: E402
 
 SR = 48000
-WINDOW_MS = 40
+WINDOW_MS = 25
 
 
 def detect(x):
@@ -39,10 +41,7 @@ def check_session(d):
     keys = [k for k in meta.get("keys", []) if k.get("type") == "down"]
     if keys and len(p):
         t = np.array([k["ms"] for k in keys])          # logged keydown, ms on the audio clock
-        diffs = p[None, :] - t[:, None]                 # every peak minus every key
-        nearest = diffs[np.arange(len(t)), np.abs(diffs).argmin(1)]
-        close = nearest[np.abs(nearest) < 120]          # ignore keys with no peak nearby
-        offset = float(np.median(close)) if len(close) else 0.0
+        offset = estimate_offset(p, t)
         hit = (np.abs(p[None, :] - (t[:, None] + offset)) <= WINDOW_MS).any(1)
         out.update({"keydowns": len(t), "offset_ms": round(offset, 1),
                     "keys_with_peak": int(hit.sum()), "recall": round(float(hit.mean()), 3),
