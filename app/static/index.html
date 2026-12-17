@@ -39,6 +39,10 @@
   th { color:var(--dim); font-weight:500; }
   td a { color:var(--accent); }
   .hidden { display:none; }
+  .words { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .word { background:#0c0e12; border:1px solid var(--line); border-radius:8px; padding:4px 8px; font:12px ui-monospace, Menlo, monospace; }
+  .word b { color:var(--accent); font-weight:600; display:block; font-size:13px; }
+  .word span { color:var(--dim); }
 </style>
 </head>
 <body>
@@ -103,7 +107,14 @@
 
   <section class="panel hidden" id="score-panel">
     <strong>Score blind session <span id="score-id"></span></strong>
-    <p class="note">1. Paste the model's reconstruction and lock it. Once locked, it can't be changed. 2. Then paste what you actually typed. The server won't accept the original until a guess is locked.</p>
+    <p class="note">1. Run the decoder, or paste another model's reconstruction, then lock it as the guess. Once locked, it can't be changed. 2. Then paste what you actually typed. The server won't accept the original until a guess is locked.</p>
+    <div class="row" style="margin:6px 0 10px"><button id="run-decode">Run decoder</button><span class="status" id="decode-meta"></span></div>
+    <div id="decode-out" class="hidden">
+      <div class="prompt" id="decode-text"></div>
+      <p class="note" style="margin-top:6px">Raw keys: <code id="decode-raw"></code></p>
+      <div id="decode-words" class="words"></div>
+      <div class="row" style="margin:8px 0 14px"><button id="use-decode">Use decoder output as guess</button></div>
+    </div>
     <label class="small" for="guess">Model's guess</label>
     <textarea id="guess" spellcheck="false"></textarea>
     <div class="row" style="margin:8px 0 16px"><button id="lock" class="primary">Lock guess</button><span class="status" id="guess-meta"></span></div>
@@ -276,7 +287,7 @@ async function loadSessions() {
     return `<tr><td>${r.id}</td><td>${r.seconds ?? '—'} s</td><td>${r.mode === 'blind' ? 'not logged' : r.keys}</td>
       <td>${c.peaks ?? '—'}</td><td>${recall}</td><td>${c.offset_ms != null ? c.offset_ms + ' ms' : '—'}</td>
       <td>${r.mode !== 'blind' ? '' : r.score ? `${pct(r.score.char_similarity)} chars · ${pct(r.score.word_similarity)} words` : r.guess_locked ? 'guess locked' : 'awaiting guess'}</td>
-      <td><a href="#" data-check="${r.id}">re-check</a>${r.mode === 'blind' ? ` · <a href="#" data-score="${r.id}">score</a>` : ''}</td></tr>`;
+      <td><a href="#" data-check="${r.id}">re-check</a>${r.mode === 'blind' ? ` · <a href="#" data-score="${r.id}">decode &amp; score</a>` : ''}</td></tr>`;
   }).join('') || '<tr><td colspan="8" class="note">No sessions yet.</td></tr>';
 }
 $('sessions').addEventListener('click', async e => {
@@ -304,6 +315,8 @@ async function openScore(id) {
   $('original').disabled = !s.guess || !!s.original;
   $('reveal').disabled = !s.guess || !!s.original;
   $('result').innerHTML = s.score ? renderScore(s.score) : '';
+  $('run-decode').disabled = !!s.original;
+  showDecode(s.decode, !!s.guess);
   $('score-panel').scrollIntoView({ behavior: 'smooth' });
 }
 function renderScore(r) {
@@ -314,6 +327,23 @@ async function post(path, text) {
   const r = await fetch(path, { method: 'POST', body: text });
   const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
 }
+function showDecode(d, locked) {
+  $('decode-out').classList.toggle('hidden', !d);
+  $('use-decode').disabled = locked;
+  if (!d) { $('decode-meta').textContent = ''; return; }
+  $('decode-text').textContent = d.text;
+  $('decode-raw').textContent = d.raw;
+  $('decode-meta').textContent = `${d.presses} presses from ${d.peaks} sounds · trained on ${d.trained_on.length} session(s), ${d.trained_on.reduce((a, t) => a + t.labeled_presses, 0)} labeled keys`;
+  $('decode-words').innerHTML = d.words.map(w =>
+    `<div class="word" title="raw: ${esc(w.raw)}"><b>${esc(w.chosen)}</b><span>${w.options.slice(1, 4).map(o => esc(o.word)).join(' · ')}</span></div>`).join('');
+}
+$('run-decode').onclick = async () => {
+  $('run-decode').disabled = true; $('decode-meta').textContent = 'Decoding… (first run trains the model)';
+  try { await post(`/api/sessions/${scoring}/decode`, ''); }
+  catch (err) { $('decode-meta').textContent = err.message; $('run-decode').disabled = false; return; }
+  openScore(scoring);
+};
+$('use-decode').onclick = () => { $('guess').value = $('decode-text').textContent; $('guess').focus(); };
 $('lock').onclick = async () => {
   if (!$('guess').value.trim()) return alert('Paste the model\'s guess first.');
   try { await post(`/api/sessions/${scoring}/guess`, $('guess').value); openScore(scoring); loadSessions(); }

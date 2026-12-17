@@ -13,3 +13,18 @@ A local recorder page, added after the export, captures new sessions through the
 - `app/check_capture.py` runs the archived `prep.py` onset detector on the new audio and reports how many logged keydowns have a detected peak, plus the key-to-audio clock offset.
 
 The original decoding scripts are still hardcoded to recordings 12 and 13, and they do not decode these sessions yet.
+
+## Decoding
+
+Install the one extra dependency: `.venv/bin/pip install -r requirements-app.txt`.
+
+On a blind session, click **decode & score**, then **Run decoder**. It trains on every training session in `sessions/` and caches the model in `models/` until you add a new one. Then it decodes the blind audio:
+
+1. finds candidate sounds with the archived detector,
+2. picks real keypresses with a classifier trained on your logged keydowns,
+3. scores every key for each press using an ensemble of logistic regression, LDA, extra trees and nearest neighbours,
+4. splits words at spaces and matches each one against an 80k-word dictionary. A word's score is its acoustic likelihood plus its frequency, allowing one missed press or up to two extra sounds.
+
+The decoder can't run after you reveal the original.
+
+Benchmark (`.venv/bin/python -m decoder.bench`): train on archived recording 12, decode 13 blind. Raw keys reach 62.0% character similarity, against the archive's 58.4% with word breaks marked by hand. Dictionary decoding reaches 75.2% characters and 61% words. Settings were tuned on recording 12's third pass only (`decoder/tune.py`).

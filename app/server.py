@@ -41,7 +41,8 @@ def read_json(path):
 def score_state(d):
     g, o = read_json(d / "guess.json"), read_json(d / "original.json")
     return {"guess": g and g["text"], "guess_locked_at": g and g["locked_at"],
-            "original": o and o["text"], "score": read_json(d / "score.json")}
+            "original": o and o["text"], "score": read_json(d / "score.json"),
+            "decode": read_json(d / "decode.json")}
 
 
 def compute_score(ref, pred):
@@ -94,7 +95,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/api/sessions":
                 return self.create()
-            m = re.match(r"^/api/sessions/([^/]+)/(audio|check|guess|reveal)$", self.path)
+            m = re.match(r"^/api/sessions/([^/]+)/(audio|check|guess|reveal|decode)$", self.path)
+            if m and m.group(2) == "decode":
+                return self.decode(session_dir(m.group(1)))
             if m and m.group(2) in ("guess", "reveal"):
                 return self.blind_text(session_dir(m.group(1)), m.group(2))
             if m and m.group(2) == "audio":
@@ -151,6 +154,17 @@ class Handler(BaseHTTPRequestHandler):
             (d / "original.json").write_text(json.dumps({"text": text, "revealed_at": stamp}, indent=1))
             (d / "score.json").write_text(json.dumps(compute_score(text, guess["text"]), indent=1))
         self.send(200, score_state(d))
+
+    def decode(self, d):
+        meta = read_json(d / "meta.json")
+        if not meta or meta.get("mode") != "blind" or not (d / "audio.f32").exists():
+            raise ValueError("decode needs a saved blind session")
+        if (d / "original.json").exists():
+            raise ValueError("original already revealed; decoding now wouldn't be blind")
+        from decoder.service import decode_session
+        result = decode_session(d, SESSIONS)
+        (d / "decode.json").write_text(json.dumps(result, indent=1))
+        self.send(200, result)
 
     def check(self, d):
         from check_capture import check_session  # numpy/scipy only needed here
