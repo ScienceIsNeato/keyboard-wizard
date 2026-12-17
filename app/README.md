@@ -28,3 +28,11 @@ On a blind session, click **decode & score**, then **Run decoder**. It trains on
 The decoder can't run after you reveal the original.
 
 Benchmark (`.venv/bin/python -m decoder.bench`): train on archived recording 12, decode 13 blind. Raw keys reach 62.0% character similarity, against the archive's 58.4% with word breaks marked by hand. Dictionary decoding reaches 75.2% characters and 61% words. Settings were tuned on recording 12's third pass only (`decoder/tune.py`).
+
+## Claude reading step (optional)
+
+`.venv/bin/pip install -r requirements-app.txt`, then sign in once with `ant auth login` (or set `ANTHROPIC_API_KEY`).
+
+After decoding a blind session, click **Read with Claude**. The page sends only the decoder's evidence to `claude-opus-5-5`: the top 3 keys for each press and each word's dictionary options with their likelihoods. No audio is sent. The model returns the most likely sentence. Each read shows its token count and cost. **Personal context** (facts about the typist) is off by default. When it's on, the score partly measures knowing who typed.
+
+Benchmark with the reading step: `.venv/bin/python -m decoder.bench --read`.

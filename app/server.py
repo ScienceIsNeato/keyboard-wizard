@@ -42,7 +42,7 @@ def score_state(d):
     g, o = read_json(d / "guess.json"), read_json(d / "original.json")
     return {"guess": g and g["text"], "guess_locked_at": g and g["locked_at"],
             "original": o and o["text"], "score": read_json(d / "score.json"),
-            "decode": read_json(d / "decode.json")}
+            "decode": read_json(d / "decode.json"), "read": read_json(d / "read.json")}
 
 
 def compute_score(ref, pred):
@@ -95,7 +95,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path == "/api/sessions":
                 return self.create()
-            m = re.match(r"^/api/sessions/([^/]+)/(audio|check|guess|reveal|decode)$", self.path)
+            m = re.match(r"^/api/sessions/([^/]+)/(audio|check|guess|reveal|decode|read)$", self.path)
+            if m and m.group(2) == "read":
+                return self.read(session_dir(m.group(1)))
             if m and m.group(2) == "decode":
                 return self.decode(session_dir(m.group(1)))
             if m and m.group(2) in ("guess", "reveal"):
@@ -164,6 +166,29 @@ class Handler(BaseHTTPRequestHandler):
         from decoder.service import decode_session
         result = decode_session(d, SESSIONS)
         (d / "decode.json").write_text(json.dumps(result, indent=1))
+        self.send(200, result)
+
+    def read(self, d):
+        """Claude reads the decoder's evidence. Body: {"context": "..."} or {} for no personal context."""
+        decoded = read_json(d / "decode.json")
+        if not decoded:
+            raise ValueError("run the decoder first")
+        if (d / "original.json").exists():
+            raise ValueError("original already revealed; reading now wouldn't be blind")
+        body = self.body()
+        context = (json.loads(body).get("context") or "").strip() if body else ""
+        import anthropic
+        from decoder.reader import read
+        try:
+            result = read(decoded, context or None)
+        except (anthropic.AuthenticationError, anthropic.WorkloadIdentityError):
+            # WorkloadIdentityError: the saved `ant auth login` refresh token has expired
+            return self.send(401, {"error": "Claude API sign-in missing or expired: run `ant auth login` (or set ANTHROPIC_API_KEY)"})
+        except (anthropic.AnthropicError, RuntimeError) as exc:
+            return self.send(502, {"error": f"Claude API error: {exc}"})
+        if context:
+            result["context"] = context
+        (d / "read.json").write_text(json.dumps(result, indent=1))
         self.send(200, result)
 
     def check(self, d):

@@ -39,6 +39,7 @@
   th { color:var(--dim); font-weight:500; }
   td a { color:var(--accent); }
   .hidden { display:none; }
+  .read-box { border-top:1px solid var(--line); padding-top:12px; margin-bottom:14px; }
   .words { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
   .word { background:#0c0e12; border:1px solid var(--line); border-radius:8px; padding:4px 8px; font:12px ui-monospace, Menlo, monospace; }
   .word b { color:var(--accent); font-weight:600; display:block; font-size:13px; }
@@ -114,6 +115,20 @@
       <p class="note" style="margin-top:6px">Raw keys: <code id="decode-raw"></code></p>
       <div id="decode-words" class="words"></div>
       <div class="row" style="margin:8px 0 14px"><button id="use-decode">Use decoder output as guess</button></div>
+      <div class="read-box">
+        <strong style="font-size:14px">Reading step (Claude)</strong>
+        <p class="note">Sends the decoder's letters and word options (no audio) to claude-opus-5-5, which uses sentence context to write the most likely text. Each read costs a few cents; the exact cost appears after it runs.</p>
+        <div class="row">
+          <label class="small"><input type="checkbox" id="use-context"> Include personal context</label>
+          <input id="context" class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends" style="flex:1;min-width:240px;padding:6px 8px;font:inherit;color:var(--text);background:#0c0e12;border:1px solid var(--line);border-radius:8px">
+        </div>
+        <p class="note">Off by default: with context, the score partly measures knowing the typist, not just hearing them.</p>
+        <div class="row" style="margin:8px 0"><button id="run-read">Read with Claude</button><span class="status" id="read-meta"></span></div>
+        <div id="read-out" class="hidden">
+          <div class="prompt" id="read-text"></div>
+          <div class="row" style="margin:8px 0"><button id="use-read">Use Claude's reading as guess</button></div>
+        </div>
+      </div>
     </div>
     <label class="small" for="guess">Model's guess</label>
     <textarea id="guess" spellcheck="false"></textarea>
@@ -317,6 +332,7 @@ async function openScore(id) {
   $('result').innerHTML = s.score ? renderScore(s.score) : '';
   $('run-decode').disabled = !!s.original;
   showDecode(s.decode, !!s.guess);
+  showRead(s.read, !!s.guess, !!s.original);
   $('score-panel').scrollIntoView({ behavior: 'smooth' });
 }
 function renderScore(r) {
@@ -343,6 +359,23 @@ $('run-decode').onclick = async () => {
   catch (err) { $('decode-meta').textContent = err.message; $('run-decode').disabled = false; return; }
   openScore(scoring);
 };
+function showRead(r, locked, revealed) {
+  $('run-read').disabled = revealed || !$('decode-text').textContent;
+  $('read-out').classList.toggle('hidden', !r);
+  $('use-read').disabled = locked;
+  if (!r) { $('read-meta').textContent = ''; return; }
+  $('read-text').textContent = r.text;
+  $('read-meta').textContent = `${r.model} · ${r.input_tokens + r.output_tokens} tokens · $${r.cost_usd.toFixed(3)} · personal context ${r.context_used ? 'ON' : 'off'}`;
+}
+$('use-context').onchange = e => $('context').classList.toggle('hidden', !e.target.checked);
+$('run-read').onclick = async () => {
+  $('run-read').disabled = true; $('read-meta').textContent = 'Reading… (usually under a minute)';
+  const context = $('use-context').checked ? $('context').value : '';
+  try { await post(`/api/sessions/${scoring}/read`, JSON.stringify({ context })); }
+  catch (err) { $('read-meta').textContent = err.message; $('run-read').disabled = false; return; }
+  openScore(scoring);
+};
+$('use-read').onclick = () => { $('guess').value = $('read-text').textContent; $('guess').focus(); };
 $('use-decode').onclick = () => { $('guess').value = $('decode-text').textContent; $('guess').focus(); };
 $('lock').onclick = async () => {
   if (!$('guess').value.trim()) return alert('Paste the model\'s guess first.');

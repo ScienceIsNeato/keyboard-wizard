@@ -132,6 +132,7 @@ def _word(P, classes, letters, ids, k, press):
     if cap or word == "i":
         word = word[:1].upper() + word[1:]
     alt = {"chosen": word + trail, "raw": "".join(classes[P[ids].argmax(1)]),
+           "keys": ["".join(classes[np.argsort(-P[i])[:3]]) for i in ids],
            "options": [{"word": w, "score": round(s_, 2), "source": src} for w, s_, src in cands]}
     return word + trail, cands[0][1] + side, alt
 
