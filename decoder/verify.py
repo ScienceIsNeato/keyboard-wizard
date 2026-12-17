@@ -42,8 +42,9 @@ def keys_for(text, classes):
     return out
 
 
-def fit(P, press, classes, text):
-    """Log-likelihood of the presses given that `text` was typed (best alignment)."""
+def _align(P, press, classes, text):
+    """Best alignment. Returns (score, keys, ops) where ops is a list of
+    (op, press_index or None, key_index or None, cost), op in match/extra/typo/miss."""
     classes = list(classes)
     logp = np.log(np.asarray(P) + 1e-6)
     press = np.asarray(press)
@@ -58,21 +59,78 @@ def fit(P, press, classes, text):
         if k is not None:
             emit[:, j] = logp[:, k]
     D = np.full((n + 1, m + 1), -np.inf)
+    B = np.zeros((n + 1, m + 1), np.int8)       # 0 match, 1 extra, 2 typo, 3 miss
     D[0, 0] = 0.0
-    D[0, 1:] = np.cumsum(miss)
+    D[0, 1:] = np.cumsum(miss); B[0, 1:] = 3
+    typo = np.full(n, -np.inf)
+    if back is not None:
+        typo[1:] = logp[1:, back] + Fit.typo
     for i in range(1, n + 1):
         row = D[i - 1]
-        cur = np.full(m + 1, -np.inf)
-        cur[0] = row[0] + skip[i - 1]
-        cur[1:] = np.maximum(row[1:] + skip[i - 1], row[:-1] + emit[i - 1])
-        if back is not None and i >= 2:
-            cur = np.maximum(cur, D[i - 2] + logp[i - 1, back] + Fit.typo)
+        ex = row + skip[i - 1]
+        ma = np.full(m + 1, -np.inf); ma[1:] = row[:-1] + emit[i - 1]
+        ty = D[i - 2] + typo[i - 1] if i >= 2 else np.full(m + 1, -np.inf)
+        stack = np.stack([ma, ex, ty]); b = stack.argmax(0); cur = stack.max(0)
         for j in range(1, m + 1):                       # misses chain along the row
             v = cur[j - 1] + miss[j - 1]
             if v > cur[j]:
-                cur[j] = v
-        D[i] = cur
-    return float(D[n, m])
+                cur[j] = v; b[j] = 3
+        D[i] = cur; B[i] = b
+    ops, i, j = [], n, m
+    while i > 0 or j > 0:
+        b = B[i, j]
+        if b == 0:
+            ops.append(("match", i - 1, j - 1, emit[i - 1, j - 1])); i -= 1; j -= 1
+        elif b == 1:
+            ops.append(("extra", i - 1, None, skip[i - 1])); i -= 1
+        elif b == 2:
+            ops.append(("typo", i - 1, None, typo[i - 1])); ops.append(("typo", i - 2, None, 0.0)); i -= 2
+        else:
+            ops.append(("miss", None, j - 1, miss[j - 1])); j -= 1
+    return float(D[n, m]), keys, ops[::-1]
+
+
+def fit(P, press, classes, text):
+    """Log-likelihood of the presses given that `text` was typed (best alignment)."""
+    return _align(P, press, classes, text)[0]
+
+
+def word_fit(P, press, classes, text):
+    """Per-word breakdown of the best alignment: for each word, its cost, the best cost
+    any keys could get on the same presses, and what the sound heard there."""
+    classes = list(classes)
+    score, keys, ops = _align(P, press, classes, text)
+    # which character each key came from (Shift belongs to the next character)
+    owner, c = [], 0
+    for ch in text:
+        if ch.isupper() and SHIFT in classes:
+            owner.append(c)
+        owner.append(c); c += 1
+    word_of, w = [], 0
+    for ch in text:
+        word_of.append(w if ch != " " else -1)
+        if ch == " ":
+            w += 1
+    words = text.split(" ")
+    best = np.log(np.asarray(P).max(1) + 1e-6)
+    out = [{"word": wd, "cost": 0.0, "best": 0.0, "presses": []} for wd in words]
+    cur = 0
+    for op, i, j, cost in ops:
+        if j is not None:
+            wi = word_of[owner[j]]
+            if wi >= 0:
+                cur = wi
+            elif op == "match":                 # the space itself: not part of a word
+                continue
+        if 0 <= cur < len(out):
+            out[cur]["cost"] += cost
+            if i is not None:
+                out[cur]["best"] += best[i]; out[cur]["presses"].append(i)
+    for o in out:
+        o["deficit"] = round(o["best"] - o["cost"], 1)
+        o["heard"] = " ".join("".join(classes[k] for k in np.argsort(-np.asarray(P)[i])[:3]) for i in o["presses"])
+        o["cost"] = round(o["cost"], 1); o["best"] = round(o["best"], 1)
+    return score, out
 
 
 def rank(P, press, classes, candidates, lm_weight=None):
