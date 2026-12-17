@@ -71,7 +71,7 @@
     <div class="row">
       <strong>Microphone</strong>
       <select id="mic"><option>Not enabled</option></select>
-      <button id="enable" class="primary">Enable mic</button>
+      <button id="enable" class="primary">Choose microphone</button>
       <span class="status" id="level"></span>
     </div>
     <div class="settings" id="settings">Use Chrome. Keep the laptop and mic in the same spot for training and test runs.</div>
@@ -133,6 +133,7 @@ const when = id => { const m = id.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/); re
 
 let passage = DEFAULT_PASSAGE, mode = null;     // mode: 'training' | 'blind' while recording
 let ctx, stream, node, chunks = [], startFrame = null, frames = 0, keys = [];
+let micId = null, micReady = false;   // the mic itself is opened only while recording
 const bars = [];
 let openRun = null;
 
@@ -151,18 +152,32 @@ class Tap extends AudioWorkletProcessor {
 }
 registerProcessor('tap', Tap);`;
 
-async function enableMic(deviceId) {
-  if (stream) stream.getTracks().forEach(t => t.stop());
-  stream = await navigator.mediaDevices.getUserMedia({ audio: {
-    deviceId: deviceId ? { exact: deviceId } : undefined,
-    echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: SR,
-  }});
+const CONSTRAINTS = id => ({ audio: {
+  deviceId: id ? { exact: id } : undefined,
+  echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: SR,
+}});
+
+// Ask permission once and list devices, then release the mic straight away.
+async function chooseMic() {
+  const s = await navigator.mediaDevices.getUserMedia(CONSTRAINTS(micId));
+  const cur = s.getAudioTracks()[0].getSettings().deviceId;
+  s.getTracks().forEach(t => t.stop());
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  micId = micId || cur;
+  $('mic').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId === micId ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('');
+  micReady = true;
+  $('enable').textContent = 'Mic off until you record'; $('enable').disabled = true;
+  $('settings').textContent = 'The mic turns on when you click Record and off when you click Stop.';
+  setButtons();
+}
+
+async function openMic() {
+  stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS(micId));
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: SR });
     await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
   }
   await ctx.resume();
-  if (node) node.disconnect();
   node = new AudioWorkletNode(ctx, 'tap');
   const mute = ctx.createGain(); mute.gain.value = 0;
   ctx.createMediaStreamSource(stream).connect(node).connect(mute).connect(ctx.destination);
@@ -170,11 +185,15 @@ async function enableMic(deviceId) {
   const st = stream.getAudioTracks()[0].getSettings();
   const off = ['echoCancellation', 'noiseSuppression', 'autoGainControl'].map(k =>
     st[k] ? `<span class="bad">${k} ON (browser ignored request)</span>` : `${k} off`);
-  $('settings').innerHTML = [...off, `${ctx.sampleRate} Hz`].join(' · ');
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-  $('mic').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId === st.deviceId ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('');
-  $('enable').textContent = 'Mic on'; $('enable').disabled = true;
-  setButtons();
+  $('settings').innerHTML = ['<b>Mic on</b>', ...off, `${ctx.sampleRate} Hz`].join(' · ');
+}
+
+function closeMic() {
+  if (node) { node.port.onmessage = null; node.disconnect(); node = null; }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (ctx) ctx.suspend();
+  bars.length = 0; $('level').textContent = '';
+  $('settings').textContent = 'Mic off. It turns on when you click Record and off when you click Stop.';
 }
 
 function onAudio({ data: { frame, data } }) {
@@ -207,7 +226,7 @@ document.addEventListener('keyup', logKey('up'), true);
 
 // ================= recording =================
 function setButtons() {
-  const ready = !!stream;
+  const ready = micReady;
   $('rec-training').disabled = !ready || mode === 'blind';
   $('rec-test').disabled = !ready || mode === 'training';
   $('rec-training').textContent = mode === 'training' ? 'Stop & save' : 'Record training';
@@ -218,7 +237,10 @@ function setButtons() {
   $('dot-test').classList.toggle('live', mode === 'blind');
 }
 
-function start(m) {
+async function start(m) {
+  const btn = m === 'training' ? $('rec-training') : $('rec-test');
+  btn.disabled = true; btn.textContent = 'Turning mic on…';
+  try { await openMic(); } catch (err) { alert('Mic error: ' + err.message); closeMic(); setButtons(); return; }
   chunks = []; frames = 0; keys = []; startFrame = null; mode = m;
   if (m === 'training') { $('typed').value = ''; $('typed').disabled = false; $('typed').focus(); renderPrompt(); }
   setButtons();
@@ -233,6 +255,7 @@ async function stop() {
   const meta = { mode: m, sampleRate: SR, samples: frames, seconds: +(frames / SR).toFixed(2),
     recordedAt: new Date().toISOString(), userAgent: navigator.userAgent,
     track: { label: stream.getAudioTracks()[0].label, ...stream.getAudioTracks()[0].getSettings() } };
+  closeMic();
   if (m === 'training') { Object.assign(meta, { passage, repetitions: +$('reps').value, typed: $('typed').value, keys }); $('typed').disabled = true; }
   try {
     const { id } = await post('/api/sessions', JSON.stringify(meta));
@@ -246,8 +269,8 @@ async function stop() {
   load();
 }
 
-$('enable').onclick = () => enableMic().catch(err => alert('Mic error: ' + err.message));
-$('mic').onchange = e => enableMic(e.target.value);
+$('enable').onclick = () => chooseMic().catch(err => alert('Mic error: ' + err.message));
+$('mic').onchange = e => { micId = e.target.value; };
 $('rec-training').onclick = () => mode ? stop() : start('training');
 $('rec-test').onclick = () => mode ? stop() : start('blind');
 
@@ -433,7 +456,7 @@ function draw() {
     g.fillStyle = v > 0.98 ? '#f87171' : '#6ee7b7';
     g.fillRect(i * bw, H - h, Math.max(1, bw - 1), h);
   });
-  if (ctx) $('level').textContent = `${(20 * Math.log10(bars.slice(-30).reduce((a, b) => Math.max(a, b), 0) + 1e-9)).toFixed(0)} dBFS`;
+  if (stream) $('level').textContent = `${(20 * Math.log10(bars.slice(-30).reduce((a, b) => Math.max(a, b), 0) + 1e-9)).toFixed(0)} dBFS`;
   if (mode) $(mode === 'training' ? 'clock-training' : 'clock-test').innerHTML = `<b>${(frames / SR).toFixed(1)} s</b>${mode === 'training' ? ` · ${keys.filter(k => k.type === 'down').length} keys` : ' · recording, keys not logged'}`;
   requestAnimationFrame(draw);
 }
