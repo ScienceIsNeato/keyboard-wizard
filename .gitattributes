@@ -1,0 +1,4 @@
+results/* -text
+recordings/* binary
+SHA256SUMS -text
+README.md -text
