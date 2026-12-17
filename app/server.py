@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT))
 from score import distance, words  # noqa: E402  (same metrics as the archived scores)
 
 
-READ_EVIDENCE = "basic"   # what the language model sees by default; see decoder/compare_backends.py
+READ_EVIDENCE = "rich"    # what the language model sees by default; see decoder/compare_backends.py
 
 
 def load_envrc():

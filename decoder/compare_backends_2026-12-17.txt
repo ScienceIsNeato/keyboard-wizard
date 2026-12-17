@@ -1,0 +1,36 @@
+rec 13  claude/basic chars 84.0% words 73.2% $0.109 57s claude-opus-5-5
+        For my next turn, I'm going to think up some thoughts that no one then thought before. You know, like eating corndogs ye and imagine with sauce that agent even then received yet a time traveler from the Iowa State Fair runwrrbamtbihsghbumpoes
+rec 13  claude/rich  chars 82.4% words 65.9% $0.151 62s claude-opus-5-5
+        For my next turn, I'm going to think up some thoughts that not even thought before. You know, like eating remedies, yes, and imagine with sauce that agent even then received yet. A time traveler from the Iowa State Fair runner but his bumpers.
+rec 13  gpt/basic    chars 90.4% words 85.4% $0.079 45s gpt-6.3-astra
+        For my next trick, I'm going to think up some thoughts that ain't been thought before. You know, like eating corndogs yet unimagined with sauce that hasn't even been conceived yet. A time traveler from the Iowa State Fair runwrrbamtbihsghbumpoes.
+rec 13  gpt/rich     chars 93.2% words 80.5% $0.143 35s gpt-6.3-astra
+        For my next trick, I'm going to think up some thoughts that have not been thought before. You know, like eating rorlmdies you can imagine with sauces that haven't even been conceived yet. A time traveler from the Iowa State Fair. Rubber baby buggy bumpers.
+0234    claude/basic chars 95.1% words 83.3% $0.026 9s claude-opus-5-5
+        I'm typing something out over here based on the collection of objects in front of me. I see soda cans, a water glass, a mouse and keyboard, and a desk that desperately needs a dusting.
+0234    claude/rich  chars 94.0% words 80.6% $0.071 17s claude-opus-5-5
+        I'm typing something out over here based on the collection of object in front of me. I see soda, sad, a water glass, a mouse and keyboard, and a desk that desperately needs a dusting
+0234    gpt/basic    chars 96.7% words 88.9% $0.018 3s gpt-6.3-astra
+        I'm typing something out over here based on the collection of objects in front of me. I see a soda can, a water glass, a mouse and keyboard, and a desk that desperately needs a dusting.
+0234    gpt/rich     chars 96.7% words 88.9% $0.076 5s gpt-6.3-astra
+        I'm typing something out over here based on the collection of objects in front of me. I see a soda can, a water glass, a mouse and keyboard, and a desk that desperately needs a dusting.
+1317    claude/basic chars 78.4% words 60.0% $0.035 16s claude-opus-5-5
+        Anyone on two times there are three, see special purposes. Over the create t years they grew five acorns.
+1317    claude/rich  chars 91.9% words 90.0% $0.072 24s claude-opus-5-5
+        Once upon two times there were three very special farmers. Over the course of years they grew five acorns.
+1317    gpt/basic    chars 90.1% words 85.0% $0.020 6s gpt-6.3-astra
+        Once upon two times there were three very special foursomes. Over the great years they grew five acorns.
+1317    gpt/rich     chars 96.4% words 95.0% $0.071 17s gpt-6.3-astra
+        Once upon two times there were three very special foursomes. Over the course of years they grew five acorns.
+1347    claude/basic chars 81.7% words 65.9% $0.040 17s claude-opus-5-5
+        Another here in the notes app, I'm typing away. I start off with a couple keys to try and part of why I'm typing: clicking or pressing enter to get to the spot where I could start the test.
+1347    claude/rich  chars 82.2% words 68.3% $0.114 39s claude-opus-5-5
+        Another here in the notes app. I'm typing away. I started off with a couple keys to tap that aren't part of any. I'm typing, clicking, or pressing enter to get to the speed where I could start the test.
+1347    gpt/basic    chars 84.3% words 75.6% $0.040 20s gpt-6.3-astra
+        Zathauoer here in the Notes app. I'm typing away. I started off with a couple key taps that aren't part of what I'm typing, clicking—no, pressing Enter to get to the spot where I can start the test.
+1347    gpt/rich     chars 93.4% words 87.8% $0.114 22s gpt-6.3-astra
+        Over here in the notes app I'm typing away. I started off with a couple key taps that aren't part of what I am typing. Clicking and pressing Enter to get to the spot where I could start the test.
+MEAN claude/basic: chars 84.8% words 70.6% total $0.21 over 4 runs
+MEAN claude/rich: chars 87.6% words 76.2% total $0.41 over 4 runs
+MEAN gpt/basic: chars 90.4% words 83.7% total $0.16 over 4 runs
+MEAN gpt/rich: chars 94.9% words 88.0% total $0.40 over 4 runs
