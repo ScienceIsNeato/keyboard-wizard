@@ -36,3 +36,5 @@ Benchmark (`.venv/bin/python -m decoder.bench`): train on archived recording 12,
 After decoding a blind session, click **Read with Claude**. The page sends only the decoder's evidence to `claude-opus-5-5`: the top 3 keys for each press and each word's dictionary options with their likelihoods. No audio is sent. The model returns the most likely sentence. Each read shows its token count and cost. **Personal context** (facts about the typist) is off by default. When it's on, the score partly measures knowing who typed.
 
 Benchmark with the reading step: `.venv/bin/python -m decoder.bench --read`.
+
+Measured on 2026-12-17 (12→13 blind, personal context off, one read): 80.0% characters and 73.2% words, from 2,557 input and 4,209 output tokens, $0.094, 50 s. Model output varies from run to run, so one read is a single sample.
