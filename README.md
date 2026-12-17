@@ -1,5 +1,15 @@
 # Keyboard audio experiment
 
+> **Personal, educational use only.** This project records keyboard sounds and tries to reconstruct the typed text. It exists to explore how much information ordinary sounds leak. Use it only on **your own typing**, on **your own devices**, with your own recordings.
+>
+> - **Do not** use it to record, monitor or reconstruct anyone else's typing without their explicit, informed consent. Covertly capturing someone's keystrokes can violate wiretapping, eavesdropping, computer-misuse and privacy laws, as well as workplace and school policies.
+> - **Do not** use it to obtain passwords, PINs, messages or any other information you aren't entitled to, or for surveillance, harassment, or any unlawful or harmful purpose.
+> - **Never type real secrets** (passwords, keys, card numbers, private messages) during training or test runs. Recordings are saved unencrypted in `sessions/`.
+> - The optional Claude reading step sends decoded letters (never audio) to Anthropic's API under your own account.
+> - This software is provided as is, without warranty of any kind. You are solely responsible for how you use it and for complying with the laws that apply to you.
+>
+> The recorder app (record, decode, score) is documented in [app/README.md](app/README.md). Everything below describes the original exported experiment.
+
 Three recordings, two blind guesses, one trained acoustic run. This private archive contains the original sound, decoded audio, source files and transcripts. Keep it private if you share a demo. The recording names have been shortened to remove the street address. The audio files and embedded metadata are unchanged.
 
 ## First look

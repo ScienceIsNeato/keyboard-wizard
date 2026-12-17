@@ -2,141 +2,112 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Keyboard Wizard · recorder</title>
+<title>Keyboard Wizard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8a92a6; --accent:#6ee7b7; --warn:#fbbf24; --bad:#f87171; --key:#f472b6; }
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8a92a6; --accent:#6ee7b7; --warn:#fbbf24; --bad:#f87171; --blue:#93c5fd; }
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
-  main { max-width:920px; margin:0 auto; padding:28px 20px 60px; }
-  h1 { font-size:22px; margin:0 0 4px; letter-spacing:-.01em; }
-  .sub { color:var(--dim); margin:0 0 22px; }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
-  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
-  label.small { color:var(--dim); font-size:13px; }
-  select, button, textarea { font:inherit; color:var(--text); background:#0c0e12; border:1px solid var(--line); border-radius:8px; }
-  select { padding:6px 8px; max-width:340px; }
-  button { padding:8px 16px; cursor:pointer; }
+  main { max-width:900px; margin:0 auto; padding:28px 20px 80px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:18px; margin:0; display:flex; align-items:center; gap:10px; }
+  h2 .num { width:26px; height:26px; border-radius:50%; background:var(--accent); color:#05261a; font-size:14px; display:inline-grid; place-items:center; }
+  .sub { color:var(--dim); margin:0 0 20px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:18px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .note { color:var(--dim); font-size:13px; margin:6px 0 0; }
+  .small { color:var(--dim); font-size:13px; }
+  select, button, textarea, input[type=text] { font:inherit; color:var(--text); background:#0c0e12; border:1px solid var(--line); border-radius:8px; }
+  select { padding:6px 8px; max-width:320px; }
+  input[type=text] { padding:6px 10px; flex:1; min-width:220px; }
+  button { padding:7px 14px; cursor:pointer; }
   button.primary { background:var(--accent); color:#05261a; border-color:var(--accent); font-weight:600; }
   button.stop { background:var(--bad); color:#2a0707; border-color:var(--bad); font-weight:600; }
   button:disabled { opacity:.4; cursor:default; }
-  .tabs button { border-radius:999px; padding:6px 14px; }
-  .tabs button.on { border-color:var(--accent); color:var(--accent); }
-  canvas { width:100%; height:120px; display:block; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
-  .prompt { font:16px/1.7 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre-wrap; padding:12px; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
+  textarea { width:100%; min-height:90px; padding:10px 12px; font:15px/1.6 ui-monospace, "SF Mono", Menlo, monospace; resize:vertical; }
+  .mono { font:15px/1.7 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre-wrap; padding:12px; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
   .prompt .done { color:var(--accent); } .prompt .err { color:var(--bad); text-decoration:underline; } .prompt .todo { color:var(--dim); }
-  textarea { width:100%; min-height:110px; padding:10px 12px; font:16px/1.6 ui-monospace, "SF Mono", Menlo, monospace; resize:vertical; }
-  .note { color:var(--dim); font-size:13px; margin:8px 0 0; }
-  .status { font-variant-numeric:tabular-nums; color:var(--dim); }
-  .status b { color:var(--text); font-weight:600; }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--line); display:inline-block; }
-  .dot.live { background:var(--bad); box-shadow:0 0 0 4px rgba(248,113,113,.2); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 50% { box-shadow:0 0 0 7px rgba(248,113,113,.05);} }
-  .settings { font:12px ui-monospace, Menlo, monospace; color:var(--dim); }
+  canvas { width:100%; height:60px; display:block; background:#0c0e12; border-radius:8px; border:1px solid var(--line); margin-top:10px; }
+  .settings { font:12px ui-monospace, Menlo, monospace; color:var(--dim); margin-top:6px; }
   .settings .bad { color:var(--warn); }
-  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
-  th { color:var(--dim); font-weight:500; }
-  td a { color:var(--accent); }
-  .hidden { display:none; }
-  .read-box { border-top:1px solid var(--line); padding-top:12px; margin-bottom:14px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--line); display:inline-block; }
+  .dot.live { background:var(--bad); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 6px rgba(248,113,113,.15);} }
+  .status { font-variant-numeric:tabular-nums; color:var(--dim); }
+  .status b { color:var(--text); }
+  .list { margin-top:14px; border-top:1px solid var(--line); }
+  .item { padding:10px 0; border-bottom:1px solid var(--line); }
+  .item-head { display:flex; gap:12px; align-items:center; flex-wrap:wrap; cursor:default; }
+  .item-head .when { font-weight:600; min-width:150px; }
+  .chip { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--line); color:var(--dim); }
+  .chip.good { color:var(--accent); border-color:rgba(110,231,183,.4); }
+  .chip.warn { color:var(--warn); border-color:rgba(251,191,36,.4); }
+  .chip.blue { color:var(--blue); border-color:rgba(147,197,253,.4); }
+  .run .item-head { cursor:pointer; }
+  .run .item-head:hover .when { color:var(--accent); }
+  .steps { margin:12px 0 4px; padding:14px; background:#12151b; border-radius:10px; border:1px solid var(--line); }
+  .step { padding:10px 0; border-bottom:1px dashed var(--line); }
+  .step:last-child { border-bottom:0; }
+  .step h3 { font-size:14px; margin:0 0 6px; display:flex; gap:8px; align-items:center; }
+  .step h3 .n { color:var(--accent); }
+  .step.off h3, .step.off .note { opacity:.5; }
+  details summary { cursor:pointer; color:var(--dim); font-size:13px; margin-top:6px; }
   .words { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .word { background:#0c0e12; border:1px solid var(--line); border-radius:8px; padding:4px 8px; font:12px ui-monospace, Menlo, monospace; }
-  .word b { color:var(--accent); font-weight:600; display:block; font-size:13px; }
+  .word { background:#0c0e12; border:1px solid var(--line); border-radius:8px; padding:3px 8px; font:12px ui-monospace, Menlo, monospace; }
+  .word b { color:var(--accent); display:block; font-size:13px; }
   .word span { color:var(--dim); }
+  .score { font-size:20px; } .score b { color:var(--accent); }
+  .hidden { display:none !important; }
+  .empty { color:var(--dim); font-size:13px; padding:10px 0; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Keyboard Wizard — recorder</h1>
-  <p class="sub">Records your keyboard through this computer's mic, raw 48 kHz with browser processing off, in the format the analysis scripts read.</p>
+  <h1>Keyboard Wizard</h1>
+  <p class="sub">Learn your keyboard's sounds, then try to recover what you typed from audio alone. For personal experiments on your own typing only.</p>
 
+  <!-- ===== Microphone (shared) ===== -->
   <section class="panel">
     <div class="row">
-      <label class="small" for="mic">Microphone</label>
-      <select id="mic"><option>Click "Enable mic" first</option></select>
-      <button id="enable">Enable mic</button>
-      <span class="status" id="level">—</span>
+      <strong>Microphone</strong>
+      <select id="mic"><option>Not enabled</option></select>
+      <button id="enable" class="primary">Enable mic</button>
+      <span class="status" id="level"></span>
     </div>
-    <p class="settings" id="settings"></p>
-    <canvas id="scope" width="1760" height="240"></canvas>
-    <p class="note">Bars show loudness every 10 ms. Pink ticks are logged keydowns (training mode only).</p>
+    <div class="settings" id="settings">Use Chrome. Keep the laptop and mic in the same spot for training and test runs.</div>
+    <canvas id="scope" width="1720" height="120"></canvas>
   </section>
 
+  <!-- ===== 1. Training ===== -->
   <section class="panel">
-    <div class="row tabs">
-      <button data-mode="training" class="on">Training</button>
-      <button data-mode="blind">Blind test</button>
+    <h2><span class="num">1</span> Training</h2>
+    <p class="note">Type the passage into the box while recording. The page logs which key you pressed and when, so the decoder can learn what each key sounds like. Typos are fine. Record at least one training session before a test run.</p>
+    <div class="row" style="margin:12px 0 8px">
+      <label class="small" for="reps">Repetitions</label>
+      <select id="reps"><option>1</option><option>2</option><option selected>3</option></select>
+      <button id="edit-prompt">Edit passage</button>
     </div>
-
-    <div id="training-ui">
-      <p class="note">Type the passage below into the box. Every keydown and keyup, Backspace included, is timestamped against the audio, giving exact labels. Typos are fine. Leave them or fix them as you normally would.</p>
-      <div class="row" style="margin:10px 0">
-        <label class="small" for="reps">Repetitions</label>
-        <select id="reps"><option>1</option><option>2</option><option selected>3</option></select>
-        <button id="edit-prompt">Edit passage</button>
-      </div>
-      <div class="prompt" id="prompt"></div>
-      <textarea id="prompt-edit" class="hidden"></textarea>
-      <textarea id="typed" placeholder="Start recording, then type here…" disabled spellcheck="false" autocomplete="off"></textarea>
+    <div class="mono prompt" id="prompt"></div>
+    <textarea id="prompt-edit" class="hidden"></textarea>
+    <textarea id="typed" placeholder="Click Record training, then type the passage here…" disabled spellcheck="false" autocomplete="off" style="margin-top:10px"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="rec-training" class="primary" disabled>Record training</button>
+      <span class="dot" id="dot-training"></span>
+      <span class="status" id="clock-training"></span>
     </div>
-
-    <div id="blind-ui" class="hidden">
-      <p class="note">Audio only. Click <b>Start recording</b>, then switch to your own editor (TextEdit, Notes, anything) and type there. This page has no text box in this mode, and it ignores key events while recording blind. Come back and click <b>Stop &amp; save</b> when you're done. Keep your original private until the model's guess is locked in the Sessions table below.</p>
-    </div>
-
-    <div class="row" style="margin-top:14px">
-      <button id="rec" class="primary" disabled>Start recording</button>
-      <span class="dot" id="dot"></span>
-      <span class="status" id="clock"><b>0.0 s</b></span>
-      <span class="status" id="keycount"></span>
-    </div>
-    <p class="note">Keep the mic and laptop in the same position for the training and blind recordings. Wait about 2 seconds before your first key, because the detector ignores the first 1.2 s.</p>
+    <div class="list" id="training-list"></div>
   </section>
 
+  <!-- ===== 2. Test runs ===== -->
   <section class="panel">
-    <div class="row" style="justify-content:space-between">
-      <strong>Sessions</strong>
-      <button id="refresh">Refresh</button>
+    <h2><span class="num">2</span> Test runs</h2>
+    <p class="note">The page records audio only and logs no keys. Click <b>Record test run</b>, switch to any other app (TextEdit, Notes…), type something new, then come back and click <b>Stop</b>. Keep what you typed to yourself until a guess is locked.</p>
+    <div class="row" style="margin-top:12px">
+      <button id="rec-test" class="primary" disabled>Record test run</button>
+      <span class="dot" id="dot-test"></span>
+      <span class="status" id="clock-test"></span>
     </div>
-    <table>
-      <thead><tr><th>Session</th><th>Length</th><th>Keys logged</th><th>Peaks found</th><th>Keys w/ peak</th><th>Offset</th><th>Blind score</th><th></th></tr></thead>
-      <tbody id="sessions"></tbody>
-    </table>
-    <p class="note">The check runs the archived keystroke detector (<code>original/prep.py</code>) on the new audio. For training sessions it reports how many logged keydowns have a detected sound peak within ±40 ms.</p>
-  </section>
-
-  <section class="panel hidden" id="score-panel">
-    <strong>Score blind session <span id="score-id"></span></strong>
-    <p class="note">1. Run the decoder, or paste another model's reconstruction, then lock it as the guess. Once locked, it can't be changed. 2. Then paste what you actually typed. The server won't accept the original until a guess is locked.</p>
-    <div class="row" style="margin:6px 0 10px"><button id="run-decode">Run decoder</button><span class="status" id="decode-meta"></span></div>
-    <div id="decode-out" class="hidden">
-      <div class="prompt" id="decode-text"></div>
-      <p class="note" style="margin-top:6px">Raw keys: <code id="decode-raw"></code></p>
-      <div id="decode-words" class="words"></div>
-      <div class="row" style="margin:8px 0 14px"><button id="use-decode">Use decoder output as guess</button></div>
-      <div class="read-box">
-        <strong style="font-size:14px">Reading step (Claude)</strong>
-        <p class="note">Sends the decoder's letters and word options (no audio) to claude-opus-5-5, which uses sentence context to write the most likely text. Each read costs a few cents; the exact cost appears after it runs.</p>
-        <div class="row">
-          <label class="small"><input type="checkbox" id="use-context"> Include personal context</label>
-          <input id="context" class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends" style="flex:1;min-width:240px;padding:6px 8px;font:inherit;color:var(--text);background:#0c0e12;border:1px solid var(--line);border-radius:8px">
-        </div>
-        <p class="note">Off by default: with context, the score partly measures knowing the typist, not just hearing them.</p>
-        <div class="row" style="margin:8px 0"><button id="run-read">Read with Claude</button><span class="status" id="read-meta"></span></div>
-        <div id="read-out" class="hidden">
-          <div class="prompt" id="read-text"></div>
-          <div class="row" style="margin:8px 0"><button id="use-read">Use Claude's reading as guess</button></div>
-        </div>
-      </div>
-    </div>
-    <label class="small" for="guess">Model's guess</label>
-    <textarea id="guess" spellcheck="false"></textarea>
-    <div class="row" style="margin:8px 0 16px"><button id="lock" class="primary">Lock guess</button><span class="status" id="guess-meta"></span></div>
-    <label class="small" for="original">What you actually typed</label>
-    <textarea id="original" spellcheck="false"></textarea>
-    <div class="row" style="margin:8px 0"><button id="reveal" class="primary">Reveal &amp; score</button></div>
-    <p id="result"></p>
+    <div class="list" id="test-list"></div>
   </section>
 </main>
 
@@ -144,13 +115,16 @@
 const SR = 48000;
 const DEFAULT_PASSAGE = "The quick brown fox jumps over the lazy dog. I have absolutely no idea whether this experiment is going to work, but I would be genuinely impressed if it did. Sometimes the most interesting questions have surprisingly simple answers.";
 const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pct = x => `${Math.round(x * 1000) / 10}%`;
+const when = id => { const m = id.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/); return m ? `${m[2]}/${m[3]} ${m[4]}:${m[5]}` : id; };
 
-let mode = 'training', passage = DEFAULT_PASSAGE;
-let ctx, stream, node, recording = false, chunks = [], startFrame = null, frames = 0, keys = [];
-const bars = [];   // rolling loudness, one per 10 ms block
-const ticks = [];  // keydown sample positions (training)
+let passage = DEFAULT_PASSAGE, mode = null;     // mode: 'training' | 'blind' while recording
+let ctx, stream, node, chunks = [], startFrame = null, frames = 0, keys = [];
+const bars = [];
+let openRun = null;
 
-// ---------- microphone ----------
+// ================= microphone =================
 const WORKLET = `
 class Tap extends AudioWorkletProcessor {
   constructor(){ super(); this.buf = new Float32Array(4800); this.n = 0; this.start = 0; }
@@ -159,10 +133,7 @@ class Tap extends AudioWorkletProcessor {
     if (!ch) return true;
     if (this.n === 0) this.start = currentFrame;
     this.buf.set(ch, this.n); this.n += ch.length;
-    if (this.n >= 4800 - 128) {           // ~100 ms batches
-      this.port.postMessage({frame: this.start, data: this.buf.slice(0, this.n)});
-      this.n = 0;
-    }
+    if (this.n >= 4800 - 128) { this.port.postMessage({frame: this.start, data: this.buf.slice(0, this.n)}); this.n = 0; }
     return true;
   }
 }
@@ -172,8 +143,7 @@ async function enableMic(deviceId) {
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = await navigator.mediaDevices.getUserMedia({ audio: {
     deviceId: deviceId ? { exact: deviceId } : undefined,
-    echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-    channelCount: 1, sampleRate: SR,
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1, sampleRate: SR,
   }});
   if (!ctx) {
     ctx = new AudioContext({ sampleRate: SR });
@@ -182,28 +152,17 @@ async function enableMic(deviceId) {
   await ctx.resume();
   if (node) node.disconnect();
   node = new AudioWorkletNode(ctx, 'tap');
-  const src = ctx.createMediaStreamSource(stream);
   const mute = ctx.createGain(); mute.gain.value = 0;
-  src.connect(node).connect(mute).connect(ctx.destination);   // keep the graph pulling
+  ctx.createMediaStreamSource(stream).connect(node).connect(mute).connect(ctx.destination);
   node.port.onmessage = onAudio;
-  showSettings();
-  await listMics();
-  $('rec').disabled = false;
-}
-
-function showSettings() {
   const st = stream.getAudioTracks()[0].getSettings();
-  const want = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-  const parts = Object.entries(want).map(([k, v]) =>
-    st[k] === v || st[k] === undefined ? `${k}: off` : `<span class="bad">${k}: ON (browser ignored request)</span>`);
-  parts.push(`context ${ctx.sampleRate} Hz`, `device ${st.sampleRate ?? '?'} Hz`);
-  $('settings').innerHTML = parts.join(' · ');
-}
-
-async function listMics() {
+  const off = ['echoCancellation', 'noiseSuppression', 'autoGainControl'].map(k =>
+    st[k] ? `<span class="bad">${k} ON (browser ignored request)</span>` : `${k} off`);
+  $('settings').innerHTML = [...off, `${ctx.sampleRate} Hz`].join(' · ');
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-  const current = stream.getAudioTracks()[0].getSettings().deviceId;
-  $('mic').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId === current ? 'selected' : ''}>${d.label || 'Microphone'}</option>`).join('');
+  $('mic').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId === st.deviceId ? 'selected' : ''}>${esc(d.label || 'Microphone')}</option>`).join('');
+  $('enable').textContent = 'Mic on'; $('enable').disabled = true;
+  setButtons();
 }
 
 function onAudio({ data: { frame, data } }) {
@@ -211,80 +170,81 @@ function onAudio({ data: { frame, data } }) {
     let m = 0; for (let j = i; j < Math.min(i + 480, data.length); j++) m = Math.max(m, Math.abs(data[j]));
     bars.push(m); if (bars.length > 600) bars.shift();
   }
-  if (!recording) return;
+  if (!mode) return;
   if (startFrame === null) startFrame = frame;
   chunks.push(data); frames += data.length;
 }
 
-// Map an input-event timestamp (performance clock) to a sample index in the recording.
-function eventSample(ev) {
-  let ctxTime;
-  if (ctx.getOutputTimestamp) {
-    const ts = ctx.getOutputTimestamp();
-    ctxTime = ts.contextTime + (ev.timeStamp - ts.performanceTime) / 1000;
-  } else {
-    ctxTime = ctx.currentTime + (ev.timeStamp - performance.now()) / 1000;
-  }
-  return Math.round(ctxTime * SR) - (startFrame ?? Math.round(ctx.currentTime * SR));
+function eventSample(ev) {   // keyboard event time -> sample index in this recording
+  let t;
+  if (ctx.getOutputTimestamp) { const ts = ctx.getOutputTimestamp(); t = ts.contextTime + (ev.timeStamp - ts.performanceTime) / 1000; }
+  else t = ctx.currentTime + (ev.timeStamp - performance.now()) / 1000;
+  return Math.round(t * SR) - (startFrame ?? Math.round(ctx.currentTime * SR));
 }
 
-// ---------- key logging (training only) ----------
+// Keys are logged ONLY while recording a training session.
 function logKey(type) {
   return ev => {
-    if (!recording || mode !== 'training') return;
+    if (mode !== 'training') return;
     const sample = eventSample(ev);
     keys.push({ type, key: ev.key, code: ev.code, repeat: ev.repeat, sample, ms: Math.round(sample / 48) });
-    if (type === 'down') { ticks.push(sample); $('keycount').textContent = `${keys.filter(k => k.type === 'down').length} keys`; }
   };
 }
 document.addEventListener('keydown', logKey('down'), true);
 document.addEventListener('keyup', logKey('up'), true);
 
-// ---------- recording ----------
-async function start() {
-  chunks = []; frames = 0; keys = []; startFrame = null; ticks.length = 0;
-  recording = true;
-  $('rec').textContent = 'Stop & save'; $('rec').className = 'stop';
-  $('dot').classList.add('live');
-  if (mode === 'training') { $('typed').value = ''; $('typed').disabled = false; $('typed').focus(); renderPrompt(); }
+// ================= recording =================
+function setButtons() {
+  const ready = !!stream;
+  $('rec-training').disabled = !ready || mode === 'blind';
+  $('rec-test').disabled = !ready || mode === 'training';
+  $('rec-training').textContent = mode === 'training' ? 'Stop & save' : 'Record training';
+  $('rec-test').textContent = mode === 'blind' ? 'Stop & save' : 'Record test run';
+  $('rec-training').className = mode === 'training' ? 'stop' : 'primary';
+  $('rec-test').className = mode === 'blind' ? 'stop' : 'primary';
+  $('dot-training').classList.toggle('live', mode === 'training');
+  $('dot-test').classList.toggle('live', mode === 'blind');
+}
+
+function start(m) {
+  chunks = []; frames = 0; keys = []; startFrame = null; mode = m;
+  if (m === 'training') { $('typed').value = ''; $('typed').disabled = false; $('typed').focus(); renderPrompt(); }
+  setButtons();
 }
 
 async function stop() {
-  recording = false;
-  $('rec').disabled = true; $('rec').textContent = 'Saving…'; $('dot').classList.remove('live');
+  const m = mode; mode = null;
+  const btn = m === 'training' ? $('rec-training') : $('rec-test');
+  setButtons(); btn.disabled = true; btn.textContent = 'Saving…';
   const pcm = new Float32Array(frames); let o = 0;
   for (const c of chunks) { pcm.set(c, o); o += c.length; }
-  const st = stream.getAudioTracks()[0].getSettings();
-  const meta = {
-    mode, sampleRate: SR, samples: frames, seconds: +(frames / SR).toFixed(2),
+  const meta = { mode: m, sampleRate: SR, samples: frames, seconds: +(frames / SR).toFixed(2),
     recordedAt: new Date().toISOString(), userAgent: navigator.userAgent,
-    track: { label: stream.getAudioTracks()[0].label, ...st },
-  };
-  if (mode === 'training') {
-    Object.assign(meta, { passage, repetitions: +$('reps').value, typed: $('typed').value, keys });
-    $('typed').disabled = true;
-  }
+    track: { label: stream.getAudioTracks()[0].label, ...stream.getAudioTracks()[0].getSettings() } };
+  if (m === 'training') { Object.assign(meta, { passage, repetitions: +$('reps').value, typed: $('typed').value, keys }); $('typed').disabled = true; }
   try {
-    const r = await fetch('/api/sessions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta) });
-    const { id, error } = await r.json(); if (error) throw new Error(error);
-    const a = await fetch(`/api/sessions/${id}/audio`, { method: 'POST', body: pcm.buffer });
-    if (!a.ok) throw new Error((await a.json()).error);
-    await fetch(`/api/sessions/${id}/check`, { method: 'POST' });
+    const { id } = await post('/api/sessions', JSON.stringify(meta));
+    await post(`/api/sessions/${id}/audio`, pcm.buffer);
+    await post(`/api/sessions/${id}/check`, '');
+    if (m === 'blind') openRun = id;
   } catch (err) { alert('Save failed: ' + err.message); }
-  $('rec').disabled = false; $('rec').textContent = 'Start recording'; $('rec').className = 'primary';
-  loadSessions();
+  $(m === 'training' ? 'clock-training' : 'clock-test').textContent = '';
+  setButtons();
+  load();
 }
 
-// ---------- training prompt ----------
+$('enable').onclick = () => enableMic().catch(err => alert('Mic error: ' + err.message));
+$('mic').onchange = e => enableMic(e.target.value);
+$('rec-training').onclick = () => mode ? stop() : start('training');
+$('rec-test').onclick = () => mode ? stop() : start('blind');
+
+// ================= training passage =================
 function target() { return Array(+$('reps').value).fill(passage).join('\n\n'); }
 function renderPrompt() {
-  const t = target(), typed = $('typed').value;
-  let html = '', i = 0;
+  const t = target(), typed = $('typed').value; let html = '', i = 0;
   for (; i < Math.min(t.length, typed.length); i++) html += `<span class="${typed[i] === t[i] ? 'done' : 'err'}">${esc(t[i])}</span>`;
-  html += `<span class="todo">${esc(t.slice(i))}</span>`;
-  $('prompt').innerHTML = html;
+  $('prompt').innerHTML = html + `<span class="todo">${esc(t.slice(i))}</span>`;
 }
-const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 $('typed').addEventListener('input', renderPrompt);
 $('reps').addEventListener('change', renderPrompt);
 $('edit-prompt').onclick = () => {
@@ -293,140 +253,135 @@ $('edit-prompt').onclick = () => {
   else { passage = ed.value.trim() || DEFAULT_PASSAGE; $('edit-prompt').textContent = 'Edit passage'; $('prompt').classList.remove('hidden'); renderPrompt(); }
 };
 
-// ---------- sessions ----------
-async function loadSessions() {
+// ================= API =================
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', body });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+}
+
+// ================= lists =================
+async function load() {
   const rows = await (await fetch('/api/sessions')).json();
-  $('sessions').innerHTML = rows.map(r => {
+  const tr = rows.filter(r => r.mode === 'training'), te = rows.filter(r => r.mode === 'blind');
+  $('training-list').innerHTML = tr.map(r => {
     const c = r.check || {};
-    const recall = c.recall != null ? `${c.keys_with_peak}/${c.keydowns} (${Math.round(c.recall * 100)}%)` : '—';
-    return `<tr><td>${r.id}</td><td>${r.seconds ?? '—'} s</td><td>${r.mode === 'blind' ? 'not logged' : r.keys}</td>
-      <td>${c.peaks ?? '—'}</td><td>${recall}</td><td>${c.offset_ms != null ? c.offset_ms + ' ms' : '—'}</td>
-      <td>${r.mode !== 'blind' ? '' : r.score ? `${pct(r.score.char_similarity)} chars · ${pct(r.score.word_similarity)} words` : r.guess_locked ? 'guess locked' : 'awaiting guess'}</td>
-      <td><a href="#" data-check="${r.id}">re-check</a>${r.mode === 'blind' ? ` · <a href="#" data-score="${r.id}">decode &amp; score</a>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="8" class="note">No sessions yet.</td></tr>';
+    const heard = c.recall != null ? `<span class="chip ${c.recall >= .8 ? 'good' : 'warn'}">${pct(c.recall)} of keys heard</span>` : '';
+    return `<div class="item"><div class="item-head"><span class="when">${when(r.id)}</span>
+      <span class="status">${r.seconds ?? '?'} s · ${r.keys} keys typed</span>${heard}</div></div>`;
+  }).join('') || '<div class="empty">No training sessions yet.</div>';
+  $('test-list').innerHTML = te.map(r => {
+    const chip = r.score ? `<span class="chip good">scored ${pct(r.score.char_similarity)}</span>`
+      : r.guess_locked ? '<span class="chip blue">guess locked: reveal to score</span>'
+      : '<span class="chip">not decoded yet</span>';
+    return `<div class="item run" data-id="${r.id}"><div class="item-head" data-toggle="${r.id}">
+      <span class="when">${when(r.id)}</span><span class="status">${r.seconds ?? '?'} s</span>${chip}
+      <span class="status" style="margin-left:auto">${openRun === r.id ? '▾' : '▸'}</span></div>
+      <div class="steps-slot"></div></div>`;
+  }).join('') || '<div class="empty">No test runs yet.</div>';
+  if (openRun) renderRun(openRun);
 }
-$('sessions').addEventListener('click', async e => {
-  const id = e.target.dataset.check; if (!id) return; e.preventDefault();
-  e.target.textContent = 'checking…';
-  await fetch(`/api/sessions/${id}/check`, { method: 'POST' }); loadSessions();
-});
-$('refresh').onclick = loadSessions;
-const pct = x => `${Math.round(x * 1000) / 10}%`;
 
-// ---------- blind scoring: lock the guess first, reveal the original after ----------
-let scoring = null;
-$('sessions').addEventListener('click', e => {
-  const id = e.target.dataset.score; if (!id) return; e.preventDefault(); openScore(id);
+$('test-list').addEventListener('click', e => {
+  const t = e.target.closest('[data-toggle]'); if (!t) return;
+  openRun = openRun === t.dataset.toggle ? null : t.dataset.toggle;
+  load();
 });
-async function openScore(id) {
-  scoring = id;
+
+// ================= one test run =================
+async function renderRun(id) {
+  const slot = document.querySelector(`.run[data-id="${id}"] .steps-slot`); if (!slot) return;
   const s = await (await fetch(`/api/sessions/${id}/score`)).json();
-  $('score-panel').classList.remove('hidden');
-  $('score-id').textContent = id;
-  $('guess').value = s.guess ?? ''; $('guess').disabled = !!s.guess;
-  $('lock').disabled = !!s.guess;
-  $('guess-meta').textContent = s.guess ? `Locked ${s.guess_locked_at}` : '';
-  $('original').value = s.original ?? '';
-  $('original').disabled = !s.guess || !!s.original;
-  $('reveal').disabled = !s.guess || !!s.original;
-  $('result').innerHTML = s.score ? renderScore(s.score) : '';
-  $('run-decode').disabled = !!s.original;
-  showDecode(s.decode, !!s.guess);
-  showRead(s.read, !!s.guess, !!s.original);
-  $('score-panel').scrollIntoView({ behavior: 'smooth' });
+  const d = s.decode, r = s.read, locked = !!s.guess, revealed = !!s.original;
+  slot.innerHTML = `<div class="steps">
+    <div class="step">
+      <h3><span class="n">Step 1</span> Decode the audio</h3>
+      ${d ? `<div class="mono">${esc(d.text)}</div>
+        <details><summary>Details: raw keys and per-word options (${d.presses} keypresses found)</summary>
+          <p class="note">Raw keys: <code>${esc(d.raw)}</code></p>
+          <div class="words">${d.words.map(w => `<div class="word" title="raw: ${esc(w.raw)}"><b>${esc(w.chosen)}</b><span>${w.options.slice(1, 4).map(o => esc(o.word)).join(' · ')}</span></div>`).join('')}</div>
+        </details>`
+      : `<p class="note">Uses all your training sessions. Free and runs on this computer.</p>`}
+      ${revealed ? '' : `<div class="row" style="margin-top:8px"><button data-act="decode">${d ? 'Decode again' : 'Decode'}</button><span class="status" data-msg="decode"></span></div>`}
+    </div>
+    <div class="step ${d ? '' : 'off'}">
+      <h3><span class="n">Optional</span> Improve with Claude</h3>
+      ${r ? `<div class="mono">${esc(r.text)}</div><p class="note">${esc(r.model)} · $${r.cost_usd.toFixed(3)} · personal context ${r.context_used ? 'on' : 'off'}</p>` : ''}
+      <p class="note">Sends the decoded letters and word options (never audio) to Claude, which uses sentence context to fix them. About $0.10 per run.</p>
+      ${revealed || !d ? '' : `<div class="row" style="margin-top:8px">
+        <label class="small"><input type="checkbox" data-ctx-toggle> Add personal context</label>
+        <input type="text" data-ctx class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends">
+      </div>
+      <div class="row" style="margin-top:8px"><button data-act="read">${r ? 'Ask Claude again' : 'Ask Claude'}</button><span class="status" data-msg="read"></span></div>`}
+    </div>
+    <div class="step ${d || locked ? '' : 'off'}">
+      <h3><span class="n">Step 2</span> Lock in a guess</h3>
+      ${locked ? `<div class="mono">${esc(s.guess)}</div><p class="note">Locked ${esc(s.guess_locked_at)}. It can't be changed now.</p>`
+      : `<p class="note">Pick one, or paste another model's guess. After locking, it can't be changed.</p>
+        <div class="row" style="margin:8px 0">${d ? '<button data-fill="decode">Use decoder text</button>' : ''}${r ? '<button data-fill="read">Use Claude text</button>' : ''}</div>
+        <textarea data-guess placeholder="The guess to lock…"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" data-act="lock">Lock guess</button><span class="status" data-msg="lock"></span></div>`}
+    </div>
+    <div class="step ${locked ? '' : 'off'}">
+      <h3><span class="n">Step 3</span> Reveal what you typed</h3>
+      ${revealed ? `<div class="mono">${esc(s.original)}</div>
+        <p class="score" style="margin:10px 0 0"><b>${pct(s.score.char_similarity)}</b> of characters · <b>${pct(s.score.word_similarity)}</b> of words</p>
+        <p class="note">${s.score.char_edits} character edits out of ${s.score.char_len}; ${s.score.word_edits} word edits out of ${s.score.word_len}.</p>`
+      : locked ? `<textarea data-original placeholder="Paste exactly what you typed…"></textarea>
+        <div class="row" style="margin-top:8px"><button class="primary" data-act="reveal">Reveal &amp; score</button><span class="status" data-msg="reveal"></span></div>`
+      : `<p class="note">Unlocks after a guess is locked.</p>`}
+    </div>
+  </div>`;
+  slot.dataset.decode = d ? d.text : ''; slot.dataset.read = r ? r.text : '';
 }
-function renderScore(r) {
-  return `<b>${pct(r.char_similarity)}</b> character similarity (${r.char_edits}/${r.char_len} edits) ·
-    <b>${pct(r.word_similarity)}</b> word similarity (${r.word_edits}/${r.word_len} word edits)`;
-}
-async function post(path, text) {
-  const r = await fetch(path, { method: 'POST', body: text });
-  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
-}
-function showDecode(d, locked) {
-  $('decode-out').classList.toggle('hidden', !d);
-  $('use-decode').disabled = locked;
-  if (!d) { $('decode-meta').textContent = ''; return; }
-  $('decode-text').textContent = d.text;
-  $('decode-raw').textContent = d.raw;
-  $('decode-meta').textContent = `${d.presses} presses from ${d.peaks} sounds · trained on ${d.trained_on.length} session(s), ${d.trained_on.reduce((a, t) => a + t.labeled_presses, 0)} labeled keys`;
-  $('decode-words').innerHTML = d.words.map(w =>
-    `<div class="word" title="raw: ${esc(w.raw)}"><b>${esc(w.chosen)}</b><span>${w.options.slice(1, 4).map(o => esc(o.word)).join(' · ')}</span></div>`).join('');
-}
-$('run-decode').onclick = async () => {
-  $('run-decode').disabled = true; $('decode-meta').textContent = 'Decoding… (first run trains the model)';
-  try { await post(`/api/sessions/${scoring}/decode`, ''); }
-  catch (err) { $('decode-meta').textContent = err.message; $('run-decode').disabled = false; return; }
-  openScore(scoring);
-};
-function showRead(r, locked, revealed) {
-  $('run-read').disabled = revealed || !$('decode-text').textContent;
-  $('read-out').classList.toggle('hidden', !r);
-  $('use-read').disabled = locked;
-  if (!r) { $('read-meta').textContent = ''; return; }
-  $('read-text').textContent = r.text;
-  $('read-meta').textContent = `${r.model} · ${r.input_tokens + r.output_tokens} tokens · $${r.cost_usd.toFixed(3)} · personal context ${r.context_used ? 'ON' : 'off'}`;
-}
-$('use-context').onchange = e => $('context').classList.toggle('hidden', !e.target.checked);
-$('run-read').onclick = async () => {
-  $('run-read').disabled = true; $('read-meta').textContent = 'Reading… (usually under a minute)';
-  const context = $('use-context').checked ? $('context').value : '';
-  try { await post(`/api/sessions/${scoring}/read`, JSON.stringify({ context })); }
-  catch (err) { $('read-meta').textContent = err.message; $('run-read').disabled = false; return; }
-  openScore(scoring);
-};
-$('use-read').onclick = () => { $('guess').value = $('read-text').textContent; $('guess').focus(); };
-$('use-decode').onclick = () => { $('guess').value = $('decode-text').textContent; $('guess').focus(); };
-$('lock').onclick = async () => {
-  if (!$('guess').value.trim()) return alert('Paste the model\'s guess first.');
-  try { await post(`/api/sessions/${scoring}/guess`, $('guess').value); openScore(scoring); loadSessions(); }
-  catch (err) { alert(err.message); }
-};
-$('reveal').onclick = async () => {
-  if (!$('original').value.trim()) return alert('Paste what you actually typed.');
-  try { await post(`/api/sessions/${scoring}/reveal`, $('original').value); openScore(scoring); loadSessions(); }
-  catch (err) { alert(err.message); }
-};
 
-// ---------- UI wiring ----------
-$('enable').onclick = () => enableMic().catch(err => alert('Mic error: ' + err.message));
-$('mic').onchange = e => enableMic(e.target.value);
-$('rec').onclick = () => recording ? stop() : start();
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  if (recording) return;
-  mode = b.dataset.mode;
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  $('training-ui').classList.toggle('hidden', mode !== 'training');
-  $('blind-ui').classList.toggle('hidden', mode !== 'blind');
-  $('keycount').textContent = '';
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-ctx-toggle]')) return;
+  e.target.closest('.step').querySelector('[data-ctx]').classList.toggle('hidden', !e.target.checked);
 });
 
-// ---------- scope ----------
+document.addEventListener('click', async e => {
+  const slot = e.target.closest('.steps-slot'); if (!slot) return;
+  const id = slot.closest('.run').dataset.id;
+  if (e.target.dataset.fill) { slot.querySelector('[data-guess]').value = slot.dataset[e.target.dataset.fill]; return; }
+  const act = e.target.dataset.act; if (!act) return;
+  const msg = slot.querySelector(`[data-msg="${act}"]`);
+  e.target.disabled = true;
+  try {
+    if (act === 'decode') { msg.textContent = 'Decoding… (first time trains the model, ~30 s)'; await post(`/api/sessions/${id}/decode`, ''); }
+    if (act === 'read') {
+      msg.textContent = 'Asking Claude… (usually under a minute)';
+      const on = slot.querySelector('[data-ctx-toggle]').checked;
+      await post(`/api/sessions/${id}/read`, JSON.stringify({ context: on ? slot.querySelector('[data-ctx]').value : '' }));
+    }
+    if (act === 'lock') {
+      const g = slot.querySelector('[data-guess]').value.trim();
+      if (!g) throw new Error('Write or pick a guess first.');
+      await post(`/api/sessions/${id}/guess`, g);
+    }
+    if (act === 'reveal') {
+      const o = slot.querySelector('[data-original]').value.trim();
+      if (!o) throw new Error('Paste what you typed first.');
+      await post(`/api/sessions/${id}/reveal`, o);
+    }
+    await load();
+  } catch (err) { msg.textContent = err.message; e.target.disabled = false; }
+});
+
+// ================= level meter =================
 function draw() {
-  const cv = $('scope'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const cv = $('scope'), g = cv.getContext('2d'), W = cv.width, H = cv.height, bw = W / 600;
   g.clearRect(0, 0, W, H);
-  const bw = W / 600;
   bars.forEach((v, i) => {
-    const db = Math.max(0, (20 * Math.log10(v + 1e-9) + 70) / 70);   // -70..0 dBFS
-    const h = db * (H - 10);
+    const h = Math.max(0, (20 * Math.log10(v + 1e-9) + 70) / 70) * (H - 6);
     g.fillStyle = v > 0.98 ? '#f87171' : '#6ee7b7';
     g.fillRect(i * bw, H - h, Math.max(1, bw - 1), h);
   });
-  if (recording && mode === 'training') {
-    const visible = 600 * 480, endSample = frames;
-    g.fillStyle = '#f472b6';
-    for (const t of ticks) {
-      const x = W - (endSample - t) / visible * W;
-      if (x >= 0 && x <= W) g.fillRect(x, 0, 2, 16);
-    }
-  }
-  const recent = bars.slice(-30).reduce((a, b) => Math.max(a, b), 0);
-  $('level').textContent = ctx ? `${(20 * Math.log10(recent + 1e-9)).toFixed(0)} dBFS` : '—';
-  if (recording) $('clock').innerHTML = `<b>${(frames / SR).toFixed(1)} s</b>`;
+  if (ctx) $('level').textContent = `${(20 * Math.log10(bars.slice(-30).reduce((a, b) => Math.max(a, b), 0) + 1e-9)).toFixed(0)} dBFS`;
+  if (mode) $(mode === 'training' ? 'clock-training' : 'clock-test').innerHTML = `<b>${(frames / SR).toFixed(1)} s</b>${mode === 'training' ? ` · ${keys.filter(k => k.type === 'down').length} keys` : ' · recording, keys not logged'}`;
   requestAnimationFrame(draw);
 }
 
-renderPrompt(); loadSessions(); requestAnimationFrame(draw);
+renderPrompt(); load(); requestAnimationFrame(draw);
 </script>
 </body>
 </html>

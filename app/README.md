@@ -1,13 +1,15 @@
 # Recorder
 
+> Personal use only, on your own typing. See the notice at the top of the [main README](../README.md) before using this.
+
 A local recorder page, added after the export, captures new sessions through the Mac's own mic.
 
 ```sh
 .venv/bin/python app/server.py        # then open http://127.0.0.1:8765 in Chrome
 ```
 
-- **Training** shows the passage and logs every keydown/keyup (Backspace included) against the audio clock, so labels are exact rather than aligned after the fact.
-- **Blind test** records audio only. The server discards any key or text fields for blind sessions.
+- **1. Training** shows the passage and logs every keydown/keyup (Backspace included) against the audio clock, so labels are exact rather than aligned after the fact.
+- **2. Test runs** record audio only; you type in another app. The server discards any key or text fields for test runs. Click a test run to open its steps: **Decode**, optionally **Ask Claude**, **Lock guess**, then **Reveal & score**.
 - Browser echo cancellation, noise suppression and auto-gain are requested off; the page shows what the browser actually applied.
 - Each session lands in `sessions/<id>/` as `audio.f32` (same raw format as `original/r12`), `audio.wav`, `meta.json`, and `check.json`.
 - `app/check_capture.py` runs the archived `prep.py` onset detector on the new audio and reports how many logged keydowns have a detected peak, plus the key-to-audio clock offset.
@@ -18,7 +20,7 @@ The original decoding scripts are still hardcoded to recordings 12 and 13, and t
 
 Install the one extra dependency: `.venv/bin/pip install -r requirements-app.txt`.
 
-On a blind session, click **decode & score**, then **Run decoder**. It trains on every training session in `sessions/` and caches the model in `models/` until you add a new one. Then it decodes the blind audio:
+Open a test run and click **Decode**. It trains on every training session in `sessions/` and caches the model in `models/` until you add a new one. Then it decodes the blind audio:
 
 1. finds candidate sounds with the archived detector,
 2. picks real keypresses with a classifier trained on your logged keydowns,
@@ -33,7 +35,7 @@ Benchmark (`.venv/bin/python -m decoder.bench`): train on archived recording 12,
 
 `.venv/bin/pip install -r requirements-app.txt`, then sign in once with `ant auth login` (or set `ANTHROPIC_API_KEY`).
 
-After decoding a blind session, click **Read with Claude**. The page sends only the decoder's evidence to `claude-opus-5-5`: the top 3 keys for each press and each word's dictionary options with their likelihoods. No audio is sent. The model returns the most likely sentence. Each read shows its token count and cost. **Personal context** (facts about the typist) is off by default. When it's on, the score partly measures knowing who typed.
+After decoding a test run, click **Ask Claude**. The page sends only the decoder's evidence to `claude-opus-5-5`: the top 3 keys for each press and each word's dictionary options with their likelihoods. No audio is sent. The model returns the most likely sentence. Each read shows its token count and cost. **Personal context** (facts about the typist) is off by default. When it's on, the score partly measures knowing who typed.
 
 Benchmark with the reading step: `.venv/bin/python -m decoder.bench --read`.
 

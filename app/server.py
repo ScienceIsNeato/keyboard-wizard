@@ -55,7 +55,7 @@ def compute_score(ref, pred):
 def summary(d):
     meta = json.loads((d / "meta.json").read_text())
     return {"id": d.name, "mode": meta.get("mode"), "seconds": meta.get("seconds"),
-            "keys": len(meta.get("keys", [])), "check": read_json(d / "check.json"),
+            "keys": sum(k.get("type") == "down" for k in meta.get("keys", [])), "check": read_json(d / "check.json"),
             "guess_locked": (d / "guess.json").exists(), "score": read_json(d / "score.json")}
 
 
