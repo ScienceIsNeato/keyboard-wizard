@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT))
 from score import distance, words  # noqa: E402  (same metrics as the archived scores)
 
 
+READ_EVIDENCE = "basic"   # what the language model sees by default; see decoder/compare_backends.py
+
+
 def load_envrc():
     """Pick up `export NAME=value` lines from the repo's .envrc (gitignored) so keys set
     up for direnv also reach this server, however it was started. Never overrides."""
@@ -206,11 +209,13 @@ class Handler(BaseHTTPRequestHandler):
         args = json.loads(body) if body else {}
         context = (args.get("context") or "").strip()
         backend = "claude" if args.get("backend") == "claude" else "gpt"
+        evidence = args.get("evidence") if args.get("evidence") in ("basic", "rich") else READ_EVIDENCE
         import anthropic
         import openai
         from decoder.reader import read
         try:
-            result = read(decoded, context or None, backend=backend)
+            result = read(decoded, context or None, backend=backend, evidence=evidence)
+            result["evidence"] = evidence
         except openai.AuthenticationError:
             return self.send(401, {"error": "OpenAI key missing or invalid: put `export OPENAI_API_KEY=...` in .envrc and restart the server"})
         except openai.OpenAIError as exc:

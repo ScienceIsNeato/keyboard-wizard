@@ -300,8 +300,8 @@ async function load() {
   }).join('') || '<div class="empty">No training sessions yet.</div>';
   $('test-list').innerHTML = te.map(r => {
     const chip = r.score ? `<span class="chip good">scored ${pct(r.score.char_similarity)}</span>`
-      : r.guess_locked ? '<span class="chip blue">guess locked: reveal to score</span>'
-      : r.decoded ? '<span class="chip">decoded: lock a guess</span>' : '<span class="chip">not decoded yet</span>';
+      : r.guess_locked ? '<span class="chip blue">predicted: reveal to score</span>'
+      : '<span class="chip">not predicted yet</span>';
     return `<div class="item run" data-id="${r.id}"><div class="item-head" data-toggle="${r.id}">
       <span class="when">${when(r.id)}</span><span class="status">${r.seconds ?? '?'} s</span>${chip}
       <span class="status" style="margin-left:auto">${openRun === r.id ? '▾' : '▸'}</span></div>
@@ -320,53 +320,59 @@ $('test-list').addEventListener('click', e => {
 });
 
 // ================= one test run =================
+const MODELS = { gpt: 'GPT-6.3 Astra', claude: 'Claude Opus 5.5' };
+
+function decodeLine(d) {
+  const q = d.quality;
+  if (!q) return `Heard ${d.presses} keypresses.`;
+  return `Heard ${q.presses_found} keypresses (training suggests ~${q.presses_expected}) · average key confidence ${pct(q.mean_key_confidence)} · trained on ${q.training_keys} keys`;
+}
+function readLine(r) { return `${esc(r.model)} · $${r.cost_usd.toFixed(3)} · ${r.input_tokens + r.output_tokens} tokens${r.evidence ? ` · ${esc(r.evidence)} evidence` : ''} · personal context ${r.context_used ? 'on' : 'off'}`; }
+
+// One line per pipeline stage: state is 'todo' | 'run' | 'done' | 'fail'
+function stageRow(n, title, state, body) {
+  const mark = { todo: '○', run: '◌', done: '●', fail: '✕' }[state];
+  const col = { todo: 'var(--muted)', run: 'var(--blue, #7dd3fc)', done: 'var(--good, #6ee7b7)', fail: '#f87171' }[state];
+  return `<div class="stage" data-stage="${n}" style="display:flex;gap:10px;margin:6px 0">
+    <span style="color:${col};width:14px">${mark}</span>
+    <div style="flex:1"><b>${title}</b><div class="note" style="margin:2px 0 0">${body || ''}</div></div></div>`;
+}
+
 async function renderRun(id) {
   const slot = document.querySelector(`.run[data-id="${id}"] .steps-slot`); if (!slot) return;
   const s = await (await fetch(`/api/sessions/${id}/score`)).json();
   const d = s.decode, r = s.read, locked = !!s.guess, revealed = !!s.original;
+  const warn = d && d.quality ? d.quality.warnings.map(w => `<div style="color:var(--warn)">⚠ ${esc(w)}</div>`).join('') : '';
+  const heard = d ? `<details style="margin-top:8px"><summary>What the sound decoder heard (input to the language model)</summary>
+      <p class="note">Raw keys: <code>${esc(d.raw)}</code></p>
+      <p class="note">Dictionary reading: ${esc(d.text)}</p></details>` : '';
   slot.innerHTML = `<div class="steps">
     <div class="step">
-      <h3><span class="n">Step 1</span> Decode the audio</h3>
-      ${d && d.quality ? `<p class="note" style="margin:0 0 6px">Found ${d.quality.presses_found} keypresses (training suggests ~${d.quality.presses_expected}) · average key confidence ${pct(d.quality.mean_key_confidence)} · trained on ${d.quality.training_keys} keys</p>
-        ${d.quality.warnings.map(w => `<p class="note" style="color:var(--warn);margin:0 0 6px">⚠ ${esc(w)}</p>`).join('')}` : ''}
-      ${d ? `<div class="mono">${esc(d.text)}</div>
-        <details><summary>Details: raw keys and per-word options (${d.presses} keypresses found)</summary>
-          <p class="note">Raw keys: <code>${esc(d.raw)}</code></p>
-          <div class="words">${d.words.map(w => `<div class="word" title="raw: ${esc(w.raw)}"><b>${esc(w.chosen)}</b><span>${w.options.slice(1, 4).map(o => esc(o.word)).join(' · ')}</span></div>`).join('')}</div>
-        </details>`
-      : `<p class="note">Uses all your training sessions. Free and runs on this computer.</p>`}
-      ${revealed ? '' : `<div class="row" style="margin-top:8px"><button data-act="decode">${d ? 'Decode again' : 'Decode'}</button><span class="status" data-msg="decode"></span></div>`}
-    </div>
-    <div class="step ${d ? '' : 'off'}">
-      <h3><span class="n">Optional</span> Improve with a language model</h3>
-      ${r ? `<div class="mono">${esc(r.text)}</div><p class="note">${esc(r.model)} · $${r.cost_usd.toFixed(3)} · personal context ${r.context_used ? 'on' : 'off'}</p>` : ''}
-      <p class="note">Sends the decoded letters and word options (never audio) to the model, which uses sentence context to fix them. Same prompt for both. About $0.02–0.10 per run.</p>
-      ${revealed || !d ? '' : `<div class="row" style="margin-top:8px">
-        <select data-backend><option value="gpt">GPT-6.3 Astra</option><option value="claude">Claude Opus 5.5</option></select>
-        <label class="small"><input type="checkbox" data-ctx-toggle> Add personal context</label>
-        <input type="text" data-ctx class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends">
-      </div>
-      <div class="row" style="margin-top:8px"><button data-act="read">${r ? 'Ask again' : 'Ask model'}</button><span class="status" data-msg="read"></span></div>`}
-    </div>
-    <div class="step ${d || locked ? '' : 'off'}">
-      <h3><span class="n">Step 2</span> Lock in a guess</h3>
-      ${locked ? `<div class="mono">${esc(s.guess)}</div><p class="note">Locked ${esc(s.guess_locked_at)}. It can't be changed now.</p>`
-      : `<p class="note">Pick one, or paste another model's guess. After locking, it can't be changed.</p>
-        <div class="row" style="margin:8px 0">${d ? '<button data-fill="decode">Use decoder text</button>' : ''}${r ? '<button data-fill="read">Use model text</button>' : ''}</div>
-        <textarea data-guess placeholder="The guess to lock…"></textarea>
-        <div class="row" style="margin-top:8px"><button class="primary" data-act="lock">Lock guess</button><span class="status" data-msg="lock"></span></div>`}
+      <h3><span class="n">Step 1</span> Predict typed text</h3>
+      ${locked ? `
+        ${stageRow(1, 'Decode the audio', d ? 'done' : 'todo', d ? decodeLine(d) + warn : '')}
+        ${stageRow(2, 'Read with a language model', r ? 'done' : 'todo', r ? readLine(r) : '')}
+        ${stageRow(3, 'Lock the prediction', 'done', `Locked ${esc(s.guess_locked_at)}. It can't be changed now.`)}
+        <div class="mono" style="margin-top:8px">${esc(s.guess)}</div>${heard}`
+      : `<p class="note">Decodes the audio on this computer, sends the decoded keys (never audio) to the language model, then locks its answer as the prediction. About $0.02–0.10.</p>
+        <div class="row" style="margin-top:8px">
+          <select data-backend>${Object.entries(MODELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+          <label class="small"><input type="checkbox" data-ctx-toggle> Add personal context</label>
+          <input type="text" data-ctx class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends">
+        </div>
+        <div class="row" style="margin-top:8px"><button class="primary" data-act="predict">Predict typed text</button></div>
+        <div data-stages></div>`}
     </div>
     <div class="step ${locked ? '' : 'off'}">
-      <h3><span class="n">Step 3</span> Reveal what you typed</h3>
+      <h3><span class="n">Step 2</span> Reveal what you typed</h3>
       ${revealed ? `<div class="mono">${esc(s.original)}</div>
         <p class="score" style="margin:10px 0 0"><b>${pct(s.score.char_similarity)}</b> of characters · <b>${pct(s.score.word_similarity)}</b> of words</p>
         <p class="note">${s.score.char_edits} character edits out of ${s.score.char_len}; ${s.score.word_edits} word edits out of ${s.score.word_len}.</p>`
       : locked ? `<textarea data-original placeholder="Paste exactly what you typed…"></textarea>
         <div class="row" style="margin-top:8px"><button class="primary" data-act="reveal">Reveal &amp; score</button><span class="status" data-msg="reveal"></span></div>`
-      : `<p class="note">Unlocks after a guess is locked.</p>`}
+      : `<p class="note">Unlocks once a prediction is locked.</p>`}
     </div>
   </div>`;
-  slot.dataset.decode = d ? d.text : ''; slot.dataset.read = r ? r.text : '';
 }
 
 document.addEventListener('change', e => {
@@ -374,26 +380,41 @@ document.addEventListener('change', e => {
   e.target.closest('.step').querySelector('[data-ctx]').classList.toggle('hidden', !e.target.checked);
 });
 
+async function predict(slot, id) {
+  const box = slot.querySelector('[data-stages]');
+  const backend = slot.querySelector('[data-backend]').value;
+  const ctxOn = slot.querySelector('[data-ctx-toggle]').checked;
+  const context = ctxOn ? slot.querySelector('[data-ctx]').value : '';
+  const rows = [['Decode the audio', 'todo', ''], [`Read with ${MODELS[backend]}`, 'todo', ''], ['Lock the prediction', 'todo', '']];
+  const paint = () => box.innerHTML = rows.map((r, i) => stageRow(i + 1, ...r)).join('');
+  const t0 = () => performance.now();
+  let stage = 0, t;
+  try {
+    rows[0] = [rows[0][0], 'run', 'Detecting keypresses and classifying each one… (first run after new training retrains, ~30 s)']; paint(); t = t0();
+    const d = await post(`/api/sessions/${id}/decode`, '');
+    const warn = d.quality ? d.quality.warnings.map(w => `<div style="color:var(--warn)">⚠ ${esc(w)}</div>`).join('') : '';
+    rows[0] = [rows[0][0], 'done', `${decodeLine(d)} · ${((t0() - t) / 1000).toFixed(1)} s${warn}<div>Raw keys: <code>${esc(d.raw.slice(0, 160))}${d.raw.length > 160 ? '…' : ''}</code></div>`];
+    stage = 1; rows[1] = [rows[1][0], 'run', 'Sending the decoded keys, timing and word options… (usually 10–60 s)']; paint(); t = t0();
+    const r = await post(`/api/sessions/${id}/read`, JSON.stringify({ backend, context }));
+    rows[1] = [rows[1][0], 'done', `${readLine(r)} · ${((t0() - t) / 1000).toFixed(0)} s<div class="mono" style="margin-top:4px">${esc(r.text)}</div>`];
+    stage = 2; rows[2] = [rows[2][0], 'run', 'Locking…']; paint();
+    await post(`/api/sessions/${id}/guess`, r.text);
+    rows[2] = [rows[2][0], 'done', 'Locked.']; paint();
+    setTimeout(load, 600);
+  } catch (err) {
+    rows[stage] = [rows[stage][0], 'fail', esc(err.message)]; paint();
+    slot.querySelector('[data-act="predict"]').disabled = false;
+  }
+}
+
 document.addEventListener('click', async e => {
   const slot = e.target.closest('.steps-slot'); if (!slot) return;
   const id = slot.closest('.run').dataset.id;
-  if (e.target.dataset.fill) { slot.querySelector('[data-guess]').value = slot.dataset[e.target.dataset.fill]; return; }
   const act = e.target.dataset.act; if (!act) return;
-  const msg = slot.querySelector(`[data-msg="${act}"]`);
   e.target.disabled = true;
+  if (act === 'predict') return predict(slot, id);
+  const msg = slot.querySelector(`[data-msg="${act}"]`);
   try {
-    if (act === 'decode') { msg.textContent = 'Decoding… (first time trains the model, ~30 s)'; await post(`/api/sessions/${id}/decode`, ''); }
-    if (act === 'read') {
-      const backend = slot.querySelector('[data-backend]').value;
-      msg.textContent = `Asking ${backend === 'gpt' ? 'GPT' : 'Claude'}… (usually under a minute)`;
-      const on = slot.querySelector('[data-ctx-toggle]').checked;
-      await post(`/api/sessions/${id}/read`, JSON.stringify({ backend, context: on ? slot.querySelector('[data-ctx]').value : '' }));
-    }
-    if (act === 'lock') {
-      const g = slot.querySelector('[data-guess]').value.trim();
-      if (!g) throw new Error('Write or pick a guess first.');
-      await post(`/api/sessions/${id}/guess`, g);
-    }
     if (act === 'reveal') {
       const o = slot.querySelector('[data-original]').value.trim();
       if (!o) throw new Error('Paste what you typed first.');

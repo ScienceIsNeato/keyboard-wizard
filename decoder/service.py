@@ -16,6 +16,8 @@ import json
 import pickle
 
 
+import numpy as np
+
 from decoder.acoustic import load, label_peaks, Model
 from decoder.language import raw_text, decode_words
 
@@ -102,6 +104,19 @@ def quality(model, rec, idx, P):
             "mean_key_confidence": round(conf, 3), "warnings": warnings}
 
 
+def press_detail(rec, idx, pp, P, classes, top=4):
+    """Per-press evidence like the archived session's: time gap, loudness, detector
+    confidence and the top keys with probabilities."""
+    t = rec.p[idx].astype(int)
+    out = []
+    for n, (i, ti) in enumerate(zip(range(len(idx)), t)):
+        order = np.argsort(-P[i])[:top]
+        out.append({"t_ms": int(ti), "gap_ms": int(ti - t[n - 1]) if n else None,
+                    "db": round(float(rec.e[min(ti, len(rec.e) - 1)]), 1), "press": round(float(pp[i]), 2),
+                    "keys": [[str(classes[k]), round(float(P[i, k]), 3)] for k in order]})
+    return out
+
+
 def decode_session(d, sessions):
     model = get_model(sessions)
     rec = load(d)
@@ -109,4 +124,5 @@ def decode_session(d, sessions):
     text, alts = decode_words(P, model.classes, press=pp)
     return {"text": text, "raw": raw_text(P, model.classes), "presses": int(len(idx)),
             "peaks": int(len(rec.p)), "words": alts, "trained_on": model.trained_on,
-            "key_counts": model.counts, "quality": quality(model, rec, idx, P)}
+            "key_counts": model.counts, "quality": quality(model, rec, idx, P),
+            "press_detail": press_detail(rec, idx, pp, P, model.classes)}

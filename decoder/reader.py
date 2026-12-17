@@ -64,7 +64,31 @@ def _quality(decoded):
     return "Decode quality:\n" + "\n".join(lines) + "\n\n"
 
 
-def build_prompt(decoded, context=None):
+RICH = """Per-press timeline (one line per detected sound, in order). Columns: press number;
+gap in ms since the previous press (typing rhythm: long gaps often come before a new word,
+a capital or after a pause to think; very short gaps can be a double letter or a key roll);
+loudness in dB (the spacebar, Shift and Enter usually sound different from letters);
+detector confidence that this was a real keypress (low = maybe noise); then the top 4 keys
+with probabilities."""
+
+
+def _timeline(decoded):
+    names = {"␣": "SPACE", "⇧": "SHIFT", "⌫": "BKSP"}
+    lines = []
+    for n, p in enumerate(decoded["press_detail"], 1):
+        keys = " ".join(f"{names.get(k, k)} {v:.2f}" for k, v in p["keys"])
+        gap = "-" if p["gap_ms"] is None else p["gap_ms"]
+        lines.append(f"{n}. +{gap}ms {p['db']}dB conf {p['press']:.2f} | {keys}")
+    return "\n".join(lines)
+
+
+def build_prompt(decoded, context=None, evidence="basic"):
+    if evidence == "rich" and decoded.get("press_detail"):
+        msg = _quality(decoded) + RICH + "\n\n" + _timeline(decoded) + "\n\n" + (
+            "Dictionary decoder's per-word reading (split at the most likely spaces):\n" + _evidence(decoded))
+        if context:
+            msg += f"\n\nContext about the typist (may or may not be relevant): {context}"
+        return msg
     msg = _quality(decoded) + ("Each line is one word. 'keys' lists the top-3 candidate keys for each press, best "
            "first. 'options' are dictionary words with relative likelihoods.\n\n"
            f"Raw decoder output:\n{decoded['raw']}\n\nPer-word evidence:\n{_evidence(decoded)}")
@@ -77,7 +101,7 @@ GPT_MODEL = "gpt-6.3-astra"
 GPT_PRICE_IN, GPT_PRICE_OUT = 8.00, 40.00    # $ per million tokens, gpt-6.3-astra
 
 
-def read_gpt(decoded, context=None, effort="high"):
+def read_gpt(decoded, context=None, effort="high", evidence="basic"):
     """Same prompt and evidence as read(), sent to OpenAI's GPT-6.3 Astra instead.
     Credentials: OPENAI_API_KEY in the server's environment."""
     import openai
@@ -85,10 +109,12 @@ def read_gpt(decoded, context=None, effort="high"):
     response = client.responses.create(
         model=GPT_MODEL,
         instructions=SYSTEM,
-        input=build_prompt(decoded, context),
+        input=build_prompt(decoded, context, evidence),
         reasoning={"effort": effort},
     )
     out = response.output_text or ""
+    if not out.strip():
+        raise RuntimeError(f"the model returned no text (status {response.status})")
     m = re.search(r"<text>(.*?)</text>", out, re.S)
     u = response.usage
     cost = (u.input_tokens * GPT_PRICE_IN + u.output_tokens * GPT_PRICE_OUT) / 1e6
@@ -98,9 +124,9 @@ def read_gpt(decoded, context=None, effort="high"):
             "cost_usd": round(cost, 4), "request_id": response.id}
 
 
-def read(decoded, context=None, effort="high", client=None, backend="claude"):
+def read(decoded, context=None, effort="high", client=None, backend="claude", evidence="basic"):
     if backend == "gpt":
-        return read_gpt(decoded, context, effort)
+        return read_gpt(decoded, context, effort, evidence)
     client = client or anthropic.Anthropic()
     response = client.beta.messages.create(
         model=MODEL,
@@ -110,11 +136,14 @@ def read(decoded, context=None, effort="high", client=None, backend="claude"):
         output_config={"effort": effort},
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",                 # rerun on a fallback model if this one declines
-        messages=[{"role": "user", "content": build_prompt(decoded, context)}],
+        messages=[{"role": "user", "content": build_prompt(decoded, context, evidence)}],
     )
     if response.stop_reason == "refusal":
         raise RuntimeError("the model declined this request")
     out = "".join(b.text for b in response.content if b.type == "text")
+    if not out.strip():
+        # e.g. a fallback model spent its whole budget thinking (stop_reason max_tokens)
+        raise RuntimeError(f"{response.model} returned no text (stop reason: {response.stop_reason})")
     m = re.search(r"<text>(.*?)</text>", out, re.S)
     u = response.usage
     cost = (u.input_tokens * PRICE_IN + u.output_tokens * PRICE_OUT) / 1e6
