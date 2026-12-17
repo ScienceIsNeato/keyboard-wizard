@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Keyboard Wizard · recorder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --dim:#8a92a6; --accent:#6ee7b7; --warn:#fbbf24; --bad:#f87171; --key:#f472b6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+  main { max-width:920px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--dim); margin:0 0 22px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:16px; }
+  .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  label.small { color:var(--dim); font-size:13px; }
+  select, button, textarea { font:inherit; color:var(--text); background:#0c0e12; border:1px solid var(--line); border-radius:8px; }
+  select { padding:6px 8px; max-width:340px; }
+  button { padding:8px 16px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#05261a; border-color:var(--accent); font-weight:600; }
+  button.stop { background:var(--bad); color:#2a0707; border-color:var(--bad); font-weight:600; }
+  button:disabled { opacity:.4; cursor:default; }
+  .tabs button { border-radius:999px; padding:6px 14px; }
+  .tabs button.on { border-color:var(--accent); color:var(--accent); }
+  canvas { width:100%; height:120px; display:block; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
+  .prompt { font:16px/1.7 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre-wrap; padding:12px; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
+  .prompt .done { color:var(--accent); } .prompt .err { color:var(--bad); text-decoration:underline; } .prompt .todo { color:var(--dim); }
+  textarea { width:100%; min-height:110px; padding:10px 12px; font:16px/1.6 ui-monospace, "SF Mono", Menlo, monospace; resize:vertical; }
+  .note { color:var(--dim); font-size:13px; margin:8px 0 0; }
+  .status { font-variant-numeric:tabular-nums; color:var(--dim); }
+  .status b { color:var(--text); font-weight:600; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--line); display:inline-block; }
+  .dot.live { background:var(--bad); box-shadow:0 0 0 4px rgba(248,113,113,.2); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 7px rgba(248,113,113,.05);} }
+  .settings { font:12px ui-monospace, Menlo, monospace; color:var(--dim); }
+  .settings .bad { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:500; }
+  td a { color:var(--accent); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Keyboard Wizard — recorder</h1>
+  <p class="sub">Records your keyboard through this computer's mic, raw 48 kHz with browser processing off, in the format the analysis scripts read.</p>
+
+  <section class="panel">
+    <div class="row">
+      <label class="small" for="mic">Microphone</label>
+      <select id="mic"><option>Click "Enable mic" first</option></select>
+      <button id="enable">Enable mic</button>
+      <span class="status" id="level">—</span>
+    </div>
+    <p class="settings" id="settings"></p>
+    <canvas id="scope" width="1760" height="240"></canvas>
+    <p class="note">Bars show loudness every 10 ms. Pink ticks are logged keydowns (training mode only).</p>
+  </section>
+
+  <section class="panel">
+    <div class="row tabs">
+      <button data-mode="training" class="on">Training</button>
+      <button data-mode="blind">Blind test</button>
+    </div>
+
+    <div id="training-ui">
+      <p class="note">Type the passage below into the box. Every keydown and keyup, Backspace included, is timestamped against the audio, giving exact labels. Typos are fine. Leave them or fix them as you normally would.</p>
+      <div class="row" style="margin:10px 0">
+        <label class="small" for="reps">Repetitions</label>
+        <select id="reps"><option>1</option><option>2</option><option selected>3</option></select>
+        <button id="edit-prompt">Edit passage</button>
+      </div>
+      <div class="prompt" id="prompt"></div>
+      <textarea id="prompt-edit" class="hidden"></textarea>
+      <textarea id="typed" placeholder="Start recording, then type here…" disabled spellcheck="false" autocomplete="off"></textarea>
+    </div>
+
+    <div id="blind-ui" class="hidden">
+      <p class="note">Audio only. Click <b>Start recording</b>, then switch to your own editor (TextEdit, Notes, anything) and type there. This page has no text box in this mode, and it ignores key events while recording blind. Come back and click <b>Stop &amp; save</b> when you're done. Keep your original private until the model's guess is locked in the Sessions table below.</p>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="rec" class="primary" disabled>Start recording</button>
+      <span class="dot" id="dot"></span>
+      <span class="status" id="clock"><b>0.0 s</b></span>
+      <span class="status" id="keycount"></span>
+    </div>
+    <p class="note">Keep the mic and laptop in the same position for the training and blind recordings. Wait about 2 seconds before your first key, because the detector ignores the first 1.2 s.</p>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="justify-content:space-between">
+      <strong>Sessions</strong>
+      <button id="refresh">Refresh</button>
+    </div>
+    <table>
+      <thead><tr><th>Session</th><th>Length</th><th>Keys logged</th><th>Peaks found</th><th>Keys w/ peak</th><th>Offset</th><th>Blind score</th><th></th></tr></thead>
+      <tbody id="sessions"></tbody>
+    </table>
+    <p class="note">The check runs the archived keystroke detector (<code>original/prep.py</code>) on the new audio. For training sessions it reports how many logged keydowns have a detected sound peak within ±40 ms.</p>
+  </section>
+
+  <section class="panel hidden" id="score-panel">
+    <strong>Score blind session <span id="score-id"></span></strong>
+    <p class="note">1. Paste the model's reconstruction and lock it. Once locked, it can't be changed. 2. Then paste what you actually typed. The server won't accept the original until a guess is locked.</p>
+    <label class="small" for="guess">Model's guess</label>
+    <textarea id="guess" spellcheck="false"></textarea>
+    <div class="row" style="margin:8px 0 16px"><button id="lock" class="primary">Lock guess</button><span class="status" id="guess-meta"></span></div>
+    <label class="small" for="original">What you actually typed</label>
+    <textarea id="original" spellcheck="false"></textarea>
+    <div class="row" style="margin:8px 0"><button id="reveal" class="primary">Reveal &amp; score</button></div>
+    <p id="result"></p>
+  </section>
+</main>
+
+<script>
+const SR = 48000;
+const DEFAULT_PASSAGE = "The quick brown fox jumps over the lazy dog. I have absolutely no idea whether this experiment is going to work, but I would be genuinely impressed if it did. Sometimes the most interesting questions have surprisingly simple answers.";
+const $ = id => document.getElementById(id);
+
+let mode = 'training', passage = DEFAULT_PASSAGE;
+let ctx, stream, node, recording = false, chunks = [], startFrame = null, frames = 0, keys = [];
+const bars = [];   // rolling loudness, one per 10 ms block
+const ticks = [];  // keydown sample positions (training)
+
+// ---------- microphone ----------
+const WORKLET = `
+class Tap extends AudioWorkletProcessor {
+  constructor(){ super(); this.buf = new Float32Array(4800); this.n = 0; this.start = 0; }
+  process(inputs){
+    const ch = inputs[0][0];
+    if (!ch) return true;
+    if (this.n === 0) this.start = currentFrame;
+    this.buf.set(ch, this.n); this.n += ch.length;
+    if (this.n >= 4800 - 128) {           // ~100 ms batches
+      this.port.postMessage({frame: this.start, data: this.buf.slice(0, this.n)});
+      this.n = 0;
+    }
+    return true;
+  }
+}
+registerProcessor('tap', Tap);`;
+
+async function enableMic(deviceId) {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: deviceId ? { exact: deviceId } : undefined,
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    channelCount: 1, sampleRate: SR,
+  }});
+  if (!ctx) {
+    ctx = new AudioContext({ sampleRate: SR });
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' })));
+  }
+  await ctx.resume();
+  if (node) node.disconnect();
+  node = new AudioWorkletNode(ctx, 'tap');
+  const src = ctx.createMediaStreamSource(stream);
+  const mute = ctx.createGain(); mute.gain.value = 0;
+  src.connect(node).connect(mute).connect(ctx.destination);   // keep the graph pulling
+  node.port.onmessage = onAudio;
+  showSettings();
+  await listMics();
+  $('rec').disabled = false;
+}
+
+function showSettings() {
+  const st = stream.getAudioTracks()[0].getSettings();
+  const want = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  const parts = Object.entries(want).map(([k, v]) =>
+    st[k] === v || st[k] === undefined ? `${k}: off` : `<span class="bad">${k}: ON (browser ignored request)</span>`);
+  parts.push(`context ${ctx.sampleRate} Hz`, `device ${st.sampleRate ?? '?'} Hz`);
+  $('settings').innerHTML = parts.join(' · ');
+}
+
+async function listMics() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const current = stream.getAudioTracks()[0].getSettings().deviceId;
+  $('mic').innerHTML = devs.map(d => `<option value="${d.deviceId}" ${d.deviceId === current ? 'selected' : ''}>${d.label || 'Microphone'}</option>`).join('');
+}
+
+function onAudio({ data: { frame, data } }) {
+  for (let i = 0; i < data.length; i += 480) {
+    let m = 0; for (let j = i; j < Math.min(i + 480, data.length); j++) m = Math.max(m, Math.abs(data[j]));
+    bars.push(m); if (bars.length > 600) bars.shift();
+  }
+  if (!recording) return;
+  if (startFrame === null) startFrame = frame;
+  chunks.push(data); frames += data.length;
+}
+
+// Map an input-event timestamp (performance clock) to a sample index in the recording.
+function eventSample(ev) {
+  let ctxTime;
+  if (ctx.getOutputTimestamp) {
+    const ts = ctx.getOutputTimestamp();
+    ctxTime = ts.contextTime + (ev.timeStamp - ts.performanceTime) / 1000;
+  } else {
+    ctxTime = ctx.currentTime + (ev.timeStamp - performance.now()) / 1000;
+  }
+  return Math.round(ctxTime * SR) - (startFrame ?? Math.round(ctx.currentTime * SR));
+}
+
+// ---------- key logging (training only) ----------
+function logKey(type) {
+  return ev => {
+    if (!recording || mode !== 'training') return;
+    const sample = eventSample(ev);
+    keys.push({ type, key: ev.key, code: ev.code, repeat: ev.repeat, sample, ms: Math.round(sample / 48) });
+    if (type === 'down') { ticks.push(sample); $('keycount').textContent = `${keys.filter(k => k.type === 'down').length} keys`; }
+  };
+}
+document.addEventListener('keydown', logKey('down'), true);
+document.addEventListener('keyup', logKey('up'), true);
+
+// ---------- recording ----------
+async function start() {
+  chunks = []; frames = 0; keys = []; startFrame = null; ticks.length = 0;
+  recording = true;
+  $('rec').textContent = 'Stop & save'; $('rec').className = 'stop';
+  $('dot').classList.add('live');
+  if (mode === 'training') { $('typed').value = ''; $('typed').disabled = false; $('typed').focus(); renderPrompt(); }
+}
+
+async function stop() {
+  recording = false;
+  $('rec').disabled = true; $('rec').textContent = 'Saving…'; $('dot').classList.remove('live');
+  const pcm = new Float32Array(frames); let o = 0;
+  for (const c of chunks) { pcm.set(c, o); o += c.length; }
+  const st = stream.getAudioTracks()[0].getSettings();
+  const meta = {
+    mode, sampleRate: SR, samples: frames, seconds: +(frames / SR).toFixed(2),
+    recordedAt: new Date().toISOString(), userAgent: navigator.userAgent,
+    track: { label: stream.getAudioTracks()[0].label, ...st },
+  };
+  if (mode === 'training') {
+    Object.assign(meta, { passage, repetitions: +$('reps').value, typed: $('typed').value, keys });
+    $('typed').disabled = true;
+  }
+  try {
+    const r = await fetch('/api/sessions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(meta) });
+    const { id, error } = await r.json(); if (error) throw new Error(error);
+    const a = await fetch(`/api/sessions/${id}/audio`, { method: 'POST', body: pcm.buffer });
+    if (!a.ok) throw new Error((await a.json()).error);
+    await fetch(`/api/sessions/${id}/check`, { method: 'POST' });
+  } catch (err) { alert('Save failed: ' + err.message); }
+  $('rec').disabled = false; $('rec').textContent = 'Start recording'; $('rec').className = 'primary';
+  loadSessions();
+}
+
+// ---------- training prompt ----------
+function target() { return Array(+$('reps').value).fill(passage).join('\n\n'); }
+function renderPrompt() {
+  const t = target(), typed = $('typed').value;
+  let html = '', i = 0;
+  for (; i < Math.min(t.length, typed.length); i++) html += `<span class="${typed[i] === t[i] ? 'done' : 'err'}">${esc(t[i])}</span>`;
+  html += `<span class="todo">${esc(t.slice(i))}</span>`;
+  $('prompt').innerHTML = html;
+}
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+$('typed').addEventListener('input', renderPrompt);
+$('reps').addEventListener('change', renderPrompt);
+$('edit-prompt').onclick = () => {
+  const ed = $('prompt-edit'), editing = ed.classList.toggle('hidden') === false;
+  if (editing) { ed.value = passage; $('edit-prompt').textContent = 'Save passage'; $('prompt').classList.add('hidden'); }
+  else { passage = ed.value.trim() || DEFAULT_PASSAGE; $('edit-prompt').textContent = 'Edit passage'; $('prompt').classList.remove('hidden'); renderPrompt(); }
+};
+
+// ---------- sessions ----------
+async function loadSessions() {
+  const rows = await (await fetch('/api/sessions')).json();
+  $('sessions').innerHTML = rows.map(r => {
+    const c = r.check || {};
+    const recall = c.recall != null ? `${c.keys_with_peak}/${c.keydowns} (${Math.round(c.recall * 100)}%)` : '—';
+    return `<tr><td>${r.id}</td><td>${r.seconds ?? '—'} s</td><td>${r.mode === 'blind' ? 'not logged' : r.keys}</td>
+      <td>${c.peaks ?? '—'}</td><td>${recall}</td><td>${c.offset_ms != null ? c.offset_ms + ' ms' : '—'}</td>
+      <td>${r.mode !== 'blind' ? '' : r.score ? `${pct(r.score.char_similarity)} chars · ${pct(r.score.word_similarity)} words` : r.guess_locked ? 'guess locked' : 'awaiting guess'}</td>
+      <td><a href="#" data-check="${r.id}">re-check</a>${r.mode === 'blind' ? ` · <a href="#" data-score="${r.id}">score</a>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="8" class="note">No sessions yet.</td></tr>';
+}
+$('sessions').addEventListener('click', async e => {
+  const id = e.target.dataset.check; if (!id) return; e.preventDefault();
+  e.target.textContent = 'checking…';
+  await fetch(`/api/sessions/${id}/check`, { method: 'POST' }); loadSessions();
+});
+$('refresh').onclick = loadSessions;
+const pct = x => `${Math.round(x * 1000) / 10}%`;
+
+// ---------- blind scoring: lock the guess first, reveal the original after ----------
+let scoring = null;
+$('sessions').addEventListener('click', e => {
+  const id = e.target.dataset.score; if (!id) return; e.preventDefault(); openScore(id);
+});
+async function openScore(id) {
+  scoring = id;
+  const s = await (await fetch(`/api/sessions/${id}/score`)).json();
+  $('score-panel').classList.remove('hidden');
+  $('score-id').textContent = id;
+  $('guess').value = s.guess ?? ''; $('guess').disabled = !!s.guess;
+  $('lock').disabled = !!s.guess;
+  $('guess-meta').textContent = s.guess ? `Locked ${s.guess_locked_at}` : '';
+  $('original').value = s.original ?? '';
+  $('original').disabled = !s.guess || !!s.original;
+  $('reveal').disabled = !s.guess || !!s.original;
+  $('result').innerHTML = s.score ? renderScore(s.score) : '';
+  $('score-panel').scrollIntoView({ behavior: 'smooth' });
+}
+function renderScore(r) {
+  return `<b>${pct(r.char_similarity)}</b> character similarity (${r.char_edits}/${r.char_len} edits) ·
+    <b>${pct(r.word_similarity)}</b> word similarity (${r.word_edits}/${r.word_len} word edits)`;
+}
+async function post(path, text) {
+  const r = await fetch(path, { method: 'POST', body: text });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+}
+$('lock').onclick = async () => {
+  if (!$('guess').value.trim()) return alert('Paste the model\'s guess first.');
+  try { await post(`/api/sessions/${scoring}/guess`, $('guess').value); openScore(scoring); loadSessions(); }
+  catch (err) { alert(err.message); }
+};
+$('reveal').onclick = async () => {
+  if (!$('original').value.trim()) return alert('Paste what you actually typed.');
+  try { await post(`/api/sessions/${scoring}/reveal`, $('original').value); openScore(scoring); loadSessions(); }
+  catch (err) { alert(err.message); }
+};
+
+// ---------- UI wiring ----------
+$('enable').onclick = () => enableMic().catch(err => alert('Mic error: ' + err.message));
+$('mic').onchange = e => enableMic(e.target.value);
+$('rec').onclick = () => recording ? stop() : start();
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  if (recording) return;
+  mode = b.dataset.mode;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('training-ui').classList.toggle('hidden', mode !== 'training');
+  $('blind-ui').classList.toggle('hidden', mode !== 'blind');
+  $('keycount').textContent = '';
+});
+
+// ---------- scope ----------
+function draw() {
+  const cv = $('scope'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const bw = W / 600;
+  bars.forEach((v, i) => {
+    const db = Math.max(0, (20 * Math.log10(v + 1e-9) + 70) / 70);   // -70..0 dBFS
+    const h = db * (H - 10);
+    g.fillStyle = v > 0.98 ? '#f87171' : '#6ee7b7';
+    g.fillRect(i * bw, H - h, Math.max(1, bw - 1), h);
+  });
+  if (recording && mode === 'training') {
+    const visible = 600 * 480, endSample = frames;
+    g.fillStyle = '#f472b6';
+    for (const t of ticks) {
+      const x = W - (endSample - t) / visible * W;
+      if (x >= 0 && x <= W) g.fillRect(x, 0, 2, 16);
+    }
+  }
+  const recent = bars.slice(-30).reduce((a, b) => Math.max(a, b), 0);
+  $('level').textContent = ctx ? `${(20 * Math.log10(recent + 1e-9)).toFixed(0)} dBFS` : '—';
+  if (recording) $('clock').innerHTML = `<b>${(frames / SR).toFixed(1)} s</b>`;
+  requestAnimationFrame(draw);
+}
+
+renderPrompt(); loadSessions(); requestAnimationFrame(draw);
+</script>
+</body>
+</html>

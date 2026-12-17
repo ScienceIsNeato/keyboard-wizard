@@ -1,0 +1,16 @@
+Recording 11 guess
+Well now this is a test to see how well you can figure out what I am typing just by listening to the sound of my keyboard.
+Character edits 125/171. CER 73.1%. Similarity 26.9%.
+Word edits 35/37. WER 94.6%.
+
+Recording 13 raw
+^eor nh noio yieno t^in hong t thini up soe tbieht tat aonot tn tthogi geflree t^ou inoio liie eaeing rorhdiis oi xnl inasgin eitt aur tat haeenot even gen eonxeiges ueor ^s tine teaveler eeo tre ioea stese fair runierbantnihsrybumsis
+Character edits 104/250. CER 41.6%. Similarity 58.4%.
+Word edits 38/41. WER 92.7%.
+
+Recording 13 guess
+For my next trick, I'm going to think up some thoughts that have not been thought before. You know, like eating corndogs you can't imagine with sauces that have not even been conceived yet. A time traveler from the Iowa State Fair rubberbabybuggybumpers.
+Character edits 9/250. CER 3.6%. Similarity 96.4%.
+Word edits 4/41. WER 9.8%.
+
+Third training pass, exact raw words 8 / 39

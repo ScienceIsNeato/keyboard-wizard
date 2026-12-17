@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.DS_Store
+# private recordings of your typing
+sessions/
+# generated arrays (recreate with: python replay.py --rebuild)
+original/*.npy
+original/*.npz
+original/raw
+original/r12
+original/r13
+models/
