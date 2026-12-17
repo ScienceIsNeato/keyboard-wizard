@@ -73,7 +73,34 @@ def build_prompt(decoded, context=None):
     return msg
 
 
-def read(decoded, context=None, effort="high", client=None):
+GPT_MODEL = "gpt-6.3-astra"
+GPT_PRICE_IN, GPT_PRICE_OUT = 8.00, 40.00    # $ per million tokens, gpt-6.3-astra
+
+
+def read_gpt(decoded, context=None, effort="high"):
+    """Same prompt and evidence as read(), sent to OpenAI's GPT-6.3 Astra instead.
+    Credentials: OPENAI_API_KEY in the server's environment."""
+    import openai
+    client = openai.OpenAI()
+    response = client.responses.create(
+        model=GPT_MODEL,
+        instructions=SYSTEM,
+        input=build_prompt(decoded, context),
+        reasoning={"effort": effort},
+    )
+    out = response.output_text or ""
+    m = re.search(r"<text>(.*?)</text>", out, re.S)
+    u = response.usage
+    cost = (u.input_tokens * GPT_PRICE_IN + u.output_tokens * GPT_PRICE_OUT) / 1e6
+    return {"text": (m.group(1) if m else out).strip(), "model": response.model,
+            "context_used": bool(context), "effort": effort,
+            "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
+            "cost_usd": round(cost, 4), "request_id": response.id}
+
+
+def read(decoded, context=None, effort="high", client=None, backend="claude"):
+    if backend == "gpt":
+        return read_gpt(decoded, context, effort)
     client = client or anthropic.Anthropic()
     response = client.beta.messages.create(
         model=MODEL,

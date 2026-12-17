@@ -18,6 +18,22 @@ SR = 48000
 sys.path.insert(0, str(ROOT))
 from score import distance, words  # noqa: E402  (same metrics as the archived scores)
 
+
+def load_envrc():
+    """Pick up `export NAME=value` lines from the repo's .envrc (gitignored) so keys set
+    up for direnv also reach this server, however it was started. Never overrides."""
+    import os
+    path = ROOT / ".envrc"
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        m = re.match(r"\s*export\s+([A-Z_][A-Z0-9_]*)=(.*)$", line)
+        if m and m.group(1) not in os.environ:
+            os.environ[m.group(1)] = m.group(2).strip().strip("'\"")
+
+
+load_envrc()
+
 ID_RE = re.compile(r"^[0-9]{8}-[0-9]{6}-(training|blind)$")
 
 
@@ -179,18 +195,26 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, result)
 
     def read(self, d):
-        """Claude reads the decoder's evidence. Body: {"context": "..."} or {} for no personal context."""
+        """A language model reads the decoder's evidence.
+        Body: {"context": "...", "backend": "gpt" | "claude"}; context empty for none."""
         decoded = read_json(d / "decode.json")
         if not decoded:
             raise ValueError("run the decoder first")
         if (d / "original.json").exists():
             raise ValueError("original already revealed; reading now wouldn't be blind")
         body = self.body()
-        context = (json.loads(body).get("context") or "").strip() if body else ""
+        args = json.loads(body) if body else {}
+        context = (args.get("context") or "").strip()
+        backend = "claude" if args.get("backend") == "claude" else "gpt"
         import anthropic
+        import openai
         from decoder.reader import read
         try:
-            result = read(decoded, context or None)
+            result = read(decoded, context or None, backend=backend)
+        except openai.AuthenticationError:
+            return self.send(401, {"error": "OpenAI key missing or invalid: put `export OPENAI_API_KEY=...` in .envrc and restart the server"})
+        except openai.OpenAIError as exc:
+            return self.send(502, {"error": f"OpenAI API error: {exc}"})
         except (anthropic.AuthenticationError, anthropic.WorkloadIdentityError):
             # WorkloadIdentityError: the saved `ant auth login` refresh token has expired
             return self.send(401, {"error": "Claude API sign-in missing or expired: run `ant auth login` (or set ANTHROPIC_API_KEY)"})

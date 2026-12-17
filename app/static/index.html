@@ -338,20 +338,21 @@ async function renderRun(id) {
       ${revealed ? '' : `<div class="row" style="margin-top:8px"><button data-act="decode">${d ? 'Decode again' : 'Decode'}</button><span class="status" data-msg="decode"></span></div>`}
     </div>
     <div class="step ${d ? '' : 'off'}">
-      <h3><span class="n">Optional</span> Improve with Claude</h3>
+      <h3><span class="n">Optional</span> Improve with a language model</h3>
       ${r ? `<div class="mono">${esc(r.text)}</div><p class="note">${esc(r.model)} · $${r.cost_usd.toFixed(3)} · personal context ${r.context_used ? 'on' : 'off'}</p>` : ''}
-      <p class="note">Sends the decoded letters and word options (never audio) to Claude, which uses sentence context to fix them. About $0.10 per run.</p>
+      <p class="note">Sends the decoded letters and word options (never audio) to the model, which uses sentence context to fix them. Same prompt for both. About $0.02–0.10 per run.</p>
       ${revealed || !d ? '' : `<div class="row" style="margin-top:8px">
+        <select data-backend><option value="gpt">GPT-6.3 Astra</option><option value="claude">Claude Opus 5.5</option></select>
         <label class="small"><input type="checkbox" data-ctx-toggle> Add personal context</label>
         <input type="text" data-ctx class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends">
       </div>
-      <div class="row" style="margin-top:8px"><button data-act="read">${r ? 'Ask Claude again' : 'Ask Claude'}</button><span class="status" data-msg="read"></span></div>`}
+      <div class="row" style="margin-top:8px"><button data-act="read">${r ? 'Ask again' : 'Ask model'}</button><span class="status" data-msg="read"></span></div>`}
     </div>
     <div class="step ${d || locked ? '' : 'off'}">
       <h3><span class="n">Step 2</span> Lock in a guess</h3>
       ${locked ? `<div class="mono">${esc(s.guess)}</div><p class="note">Locked ${esc(s.guess_locked_at)}. It can't be changed now.</p>`
       : `<p class="note">Pick one, or paste another model's guess. After locking, it can't be changed.</p>
-        <div class="row" style="margin:8px 0">${d ? '<button data-fill="decode">Use decoder text</button>' : ''}${r ? '<button data-fill="read">Use Claude text</button>' : ''}</div>
+        <div class="row" style="margin:8px 0">${d ? '<button data-fill="decode">Use decoder text</button>' : ''}${r ? '<button data-fill="read">Use model text</button>' : ''}</div>
         <textarea data-guess placeholder="The guess to lock…"></textarea>
         <div class="row" style="margin-top:8px"><button class="primary" data-act="lock">Lock guess</button><span class="status" data-msg="lock"></span></div>`}
     </div>
@@ -383,9 +384,10 @@ document.addEventListener('click', async e => {
   try {
     if (act === 'decode') { msg.textContent = 'Decoding… (first time trains the model, ~30 s)'; await post(`/api/sessions/${id}/decode`, ''); }
     if (act === 'read') {
-      msg.textContent = 'Asking Claude… (usually under a minute)';
+      const backend = slot.querySelector('[data-backend]').value;
+      msg.textContent = `Asking ${backend === 'gpt' ? 'GPT' : 'Claude'}… (usually under a minute)`;
       const on = slot.querySelector('[data-ctx-toggle]').checked;
-      await post(`/api/sessions/${id}/read`, JSON.stringify({ context: on ? slot.querySelector('[data-ctx]').value : '' }));
+      await post(`/api/sessions/${id}/read`, JSON.stringify({ backend, context: on ? slot.querySelector('[data-ctx]').value : '' }));
     }
     if (act === 'lock') {
       const g = slot.querySelector('[data-guess]').value.trim();
