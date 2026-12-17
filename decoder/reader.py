@@ -95,3 +95,39 @@ def read(decoded, context=None, effort="high", client=None):
             "context_used": bool(context), "effort": effort,
             "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
             "cost_usd": round(cost, 4), "request_id": response._request_id}
+
+
+PROPOSE = """Now don't commit to one answer. Give {n} distinct candidate reconstructions that each
+fit the evidence, best first. Vary them where the evidence is uncertain (different words
+at doubtful positions, different readings of unclear stretches); keep them the same where
+it is clear. Give each a probability that it is exactly what was typed (they need not sum
+to 1). Each candidate will be checked against the audio by an acoustic model, so a less
+fluent reading that matches the keys can still win.
+
+Reply with lines of the form <candidate p="0.25">text</candidate> and nothing else."""
+
+
+def propose(decoded, context=None, n=15, effort="high", client=None):
+    """Ask Claude for n candidate sentences with plausibilities; the acoustic model picks."""
+    client = client or anthropic.Anthropic()
+    response = client.beta.messages.create(
+        model=MODEL,
+        max_tokens=16000,
+        system=SYSTEM.replace("Reply with the reconstruction only, inside <text></text> tags.", ""),
+        thinking={"type": "adaptive"},
+        output_config={"effort": effort},
+        betas=["server-side-fallback-2026-07-01"],
+        fallbacks="default",
+        messages=[{"role": "user", "content": build_prompt(decoded, context) + "\n\n" + PROPOSE.format(n=n)}],
+    )
+    if response.stop_reason == "refusal":
+        raise RuntimeError("the model declined this request")
+    out = "".join(b.text for b in response.content if b.type == "text")
+    cands = [(t.strip(), float(p)) for p, t in re.findall(r'<candidate p="([0-9.]+)">(.*?)</candidate>', out, re.S)]
+    if not cands:
+        raise RuntimeError("no candidates in the reply")
+    u = response.usage
+    cost = (u.input_tokens * PRICE_IN + u.output_tokens * PRICE_OUT) / 1e6
+    return {"candidates": cands, "model": response.model, "context_used": bool(context), "effort": effort,
+            "input_tokens": u.input_tokens, "output_tokens": u.output_tokens,
+            "cost_usd": round(cost, 4), "request_id": response._request_id}
