@@ -1,0 +1,11 @@
+rec 13  gpt/rich     chars 94.4% words 80.5% $0.169 48s gpt-6.3-astra
+        For my next turn, I'm going to think up some thoughts that ain't been thought before. You know, like eating corndogs you can imagine with sauce that hasn't even been conceived yet. A time traveler from the Iowa State Fair. Rubber baby buggy bumpers.
+0234    gpt/rich     chars 96.7% words 88.9% $0.077 6s gpt-6.3-astra
+        I'm typing something out over here based on the collection of objects in front of me. I see a soda can, a water glass, a mouse and keyboard, and a desk that desperately needs a dusting.
+1317    gpt/rich     chars 96.4% words 95.0% $0.078 19s gpt-6.3-astra
+        Once upon two times there were three very special foursomes. Over the course of years they grew five acorns.
+1347    gpt/rich     chars 90.4% words 80.5% $0.109 19s gpt-6.3-astra
+        Over here in the Notes app I'm typing away. I started off with a couple key taps that were not part of what I'm typing. Clicking, me pressing Enter to get to the spot where I could start the test.
+1417    gpt/rich     chars 93.5% words 85.7% $0.077 11s gpt-6.3-astra
+        Um, now I am starting to type. Typing is my favorite task to do next to eating pizza. Do you like eating pizza? Extra cheese for you too?
+MEAN gpt/rich: chars 94.3% words 86.1% total $0.51 over 5 runs

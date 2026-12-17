@@ -15,9 +15,9 @@ sim=lambda r,p:1-distance(r,p)/len(r); wsim=lambda r,p:1-distance(words(r),words
 ev={}
 r12,r13=load(Path('original/r12')),load(Path('original/r13'))
 lab,_=label_peaks(r12,json.loads(Path('decoder/bench_keys12.json').read_text()))
-m=Model().fit([r12],[lab]); idx,pp,P=m.decode(r13); t,a=decode_words(P,m.classes,press=pp)
-ev['rec 13']=({"raw":raw_text(P,m.classes),"words":a,"press_detail":service.press_detail(r13,idx,pp,P,m.classes)},Path('results/13-original.txt').read_text().strip())
-for s in ['20261217-023411-blind','20261217-131728-blind','20261217-134742-blind']:  # 13:28 kept out: the honest test
+m=Model().fit([r12],[lab]); m.trained_on=[]
+ev['rec 13']=(service.decode_recording(m,r13),Path('results/13-original.txt').read_text().strip())
+for s in ['20261217-023411-blind','20261217-131728-blind','20261217-134742-blind','20261217-141751-blind']:  # 13:28 kept out: the honest test
     d=Path('sessions')/s
     if not d.exists(): continue
     dec=service.decode_session(d,Path('sessions'))

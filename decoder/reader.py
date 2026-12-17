@@ -69,7 +69,14 @@ gap in ms since the previous press (typing rhythm: long gaps often come before a
 a capital or after a pause to think; very short gaps can be a double letter or a key roll);
 loudness in dB (the spacebar, Shift and Enter usually sound different from letters);
 detector confidence that this was a real keypress (low = maybe noise); then the top 4 keys
-with probabilities."""
+with probabilities.
+
+The person switched to their editor before typing and back afterwards, so the start and
+end may hold sounds that aren't text: mouse or trackpad clicks, Cmd-Tab, Enter or
+Backspace in the editor. Presses marked [NOT TYPING] were cut off from the typing by a
+pause and look like clicks; ignore them unless they clearly spell the start or end of the
+text. Presses marked [EDGE?] are near the start or end and may or may not be typing.
+The text usually starts at the first press with steady typing rhythm (gaps ~80-250 ms)."""
 
 
 def _timeline(decoded):
@@ -78,7 +85,8 @@ def _timeline(decoded):
     for n, p in enumerate(decoded["press_detail"], 1):
         keys = " ".join(f"{names.get(k, k)} {v:.2f}" for k, v in p["keys"])
         gap = "-" if p["gap_ms"] is None else p["gap_ms"]
-        lines.append(f"{n}. +{gap}ms {p['db']}dB conf {p['press']:.2f} | {keys}")
+        flag = {"drop": "  [NOT TYPING]", "edge": "  [EDGE?]"}.get(p.get("flag", ""), "")
+        lines.append(f"{n}. +{gap}ms {p['db']}dB conf {p['press']:.2f} | {keys}{flag}")
     return "\n".join(lines)
 
 

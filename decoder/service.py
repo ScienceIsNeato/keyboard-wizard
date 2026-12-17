@@ -104,7 +104,41 @@ def quality(model, rec, idx, P):
             "mean_key_confidence": round(conf, 3), "warnings": warnings}
 
 
-def press_detail(rec, idx, pp, P, classes, top=4):
+PAUSE_MS = 1000      # a gap this long splits the recording into separate clusters
+DROP_MAX = 5         # an edge cluster this small with no space is dropped as not typing
+MAIN_MIN = 20        # clusters before the first (after the last) cluster this big are flagged
+
+
+def edge_labels(t_ms, P, classes):
+    """Label each press '' (typing), 'edge' (near the start/end, may be app switching or
+    clicks) or 'drop' (almost certainly not typing: a small cluster with no space, cut off
+    from the typing by a pause, at the very start or end of the recording)."""
+    n = len(t_ms)
+    labels = [""] * n
+    if n == 0:
+        return labels
+    space = list(classes).index("␣") if "␣" in list(classes) else None
+    cuts = [0] + [i + 1 for i in range(n - 1) if t_ms[i + 1] - t_ms[i] > PAUSE_MS] + [n]
+    segs = [list(range(a, b)) for a, b in zip(cuts, cuts[1:])]
+    main = [k for k, sg in enumerate(segs) if len(sg) >= MAIN_MIN]
+    if not main:
+        return labels
+
+    def has_space(sg):
+        return space is not None and any(P[i].argmax() == space for i in sg)
+    first, last = main[0], main[-1]
+    for order in (range(first), range(len(segs) - 1, last, -1)):     # walk in from each edge
+        dropping = True
+        for k in order:
+            sg = segs[k]
+            dropping = dropping and len(sg) <= DROP_MAX and not has_space(sg)
+            label = "drop" if dropping else "" if has_space(sg) else "edge"
+            for i in sg:
+                labels[i] = label
+    return labels
+
+
+def press_detail(rec, idx, pp, P, classes, top=4, labels=None):
     """Per-press evidence like the archived session's: time gap, loudness, detector
     confidence and the top keys with probabilities."""
     t = rec.p[idx].astype(int)
@@ -113,16 +147,22 @@ def press_detail(rec, idx, pp, P, classes, top=4):
         order = np.argsort(-P[i])[:top]
         out.append({"t_ms": int(ti), "gap_ms": int(ti - t[n - 1]) if n else None,
                     "db": round(float(rec.e[min(ti, len(rec.e) - 1)]), 1), "press": round(float(pp[i]), 2),
-                    "keys": [[str(classes[k]), round(float(P[i, k]), 3)] for k in order]})
+                    "keys": [[str(classes[k]), round(float(P[i, k]), 3)] for k in order],
+                    "flag": (labels[i] if labels else "")})
     return out
 
 
 def decode_session(d, sessions):
-    model = get_model(sessions)
-    rec = load(d)
+    return decode_recording(get_model(sessions), load(d))
+
+
+def decode_recording(model, rec):
     idx, pp, P = model.decode(rec)
-    text, alts = decode_words(P, model.classes, press=pp)
-    return {"text": text, "raw": raw_text(P, model.classes), "presses": int(len(idx)),
+    labels = edge_labels(rec.p[idx], P, model.classes)
+    keep = [i for i, lab in enumerate(labels) if lab != "drop"]
+    text, alts = decode_words(P[keep], model.classes, press=pp[keep])
+    return {"text": text, "raw": raw_text(P[keep], model.classes), "presses": int(len(idx)),
+            "dropped": int(len(idx) - len(keep)),
             "peaks": int(len(rec.p)), "words": alts, "trained_on": model.trained_on,
             "key_counts": model.counts, "quality": quality(model, rec, idx, P),
-            "press_detail": press_detail(rec, idx, pp, P, model.classes)}
+            "press_detail": press_detail(rec, idx, pp, P, model.classes, labels=labels)}
