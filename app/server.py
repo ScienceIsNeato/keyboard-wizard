@@ -52,11 +52,21 @@ def compute_score(ref, pred):
             "word_similarity": round(1 - we / max(1, len(words(ref))), 4)}
 
 
+def fresh_check(d):
+    """Capture check for a session, recomputed if it was made by an older method."""
+    from check_capture import check_session, VERSION
+    check = read_json(d / "check.json")
+    if (d / "audio.f32").exists() and (not check or check.get("version") != VERSION):
+        check = check_session(d)
+        (d / "check.json").write_text(json.dumps(check, indent=1))
+    return check
+
+
 def summary(d):
     meta = json.loads((d / "meta.json").read_text())
     return {"id": d.name, "mode": meta.get("mode"), "seconds": meta.get("seconds"),
-            "keys": sum(k.get("type") == "down" for k in meta.get("keys", [])), "check": read_json(d / "check.json"),
-            "guess_locked": (d / "guess.json").exists(), "score": read_json(d / "score.json")}
+            "keys": sum(k.get("type") == "down" for k in meta.get("keys", [])), "check": fresh_check(d),
+            "guess_locked": (d / "guess.json").exists(), "decoded": (d / "decode.json").exists(), "score": read_json(d / "score.json")}
 
 
 class Handler(BaseHTTPRequestHandler):

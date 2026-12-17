@@ -21,6 +21,7 @@ from decoder.acoustic import estimate_offset  # noqa: E402
 
 SR = 48000
 WINDOW_MS = 25
+VERSION = 2          # bump when the check's method changes; older results are recomputed
 
 
 def detect(x):
@@ -34,7 +35,7 @@ def check_session(d):
     meta = json.loads((d / "meta.json").read_text())
     x = np.fromfile(d / "audio.f32", "<f4")
     p, e = detect(x)
-    out = {"seconds": round(len(x) / SR, 2), "peaks": int(len(p)),
+    out = {"version": VERSION, "seconds": round(len(x) / SR, 2), "peaks": int(len(p)),
            "peak_db_median": round(float(np.median(e[p])), 1) if len(p) else None,
            "noise_floor_db": round(float(np.percentile(e, 20)), 1),
            "clipped_samples": int((np.abs(x) > 0.999).sum())}

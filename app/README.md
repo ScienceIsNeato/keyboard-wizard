@@ -40,3 +40,14 @@ After decoding a test run, click **Ask Claude**. The page sends only the decoder
 Benchmark with the reading step: `.venv/bin/python -m decoder.bench --read`.
 
 Measured on 2026-12-17 (12→13 blind, personal context off, one read): 80.0% characters and 73.2% words, from 2,557 input and 4,209 output tokens, $0.094, 50 s. Model output varies from run to run, so one read is a single sample.
+
+## Quality checks
+
+The capture check finds the key-to-sound delay from the most common gap between a logged keydown and nearby sounds. The Mac's built-in mic lags about 58 ms. An earlier version used each key's nearest sound. In fast typing that is often a neighbouring key, so half the training labels missed and decoding fell apart.
+
+Decoding guards against bad input:
+- **Training sessions** where under 60% of logged keys matched a sound are left out of the model, with a warning. Under 80%, they're used with a warning. If no session is usable, decoding is refused.
+- **Test runs** get warnings when the number of keypresses found is far below (under 0.6×) or above (over 1.5×) what training predicts, when few spaces are found, or when key confidence is low.
+- **The numbers and warnings** appear in Step 1 and are passed to the Claude reading step, so it knows when the evidence is weak.
+
+The training section offers three passages (**New passage**). Each one uses every letter, the rare ones (j q x z k v) three or more times, plus apostrophes and commas. Once a training session hears 80% or more of its keys, the section shows **Complete** and collapses. Click the header to add more training.

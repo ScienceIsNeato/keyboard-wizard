@@ -25,7 +25,7 @@
   button.stop { background:var(--bad); color:#2a0707; border-color:var(--bad); font-weight:600; }
   button:disabled { opacity:.4; cursor:default; }
   textarea { width:100%; min-height:90px; padding:10px 12px; font:15px/1.6 ui-monospace, "SF Mono", Menlo, monospace; resize:vertical; }
-  .mono { font:15px/1.7 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre-wrap; padding:12px; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
+  .mono { font:15px/1.7 ui-monospace, "SF Mono", Menlo, monospace; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; background:#0c0e12; border-radius:8px; border:1px solid var(--line); }
   .prompt .done { color:var(--accent); } .prompt .err { color:var(--bad); text-decoration:underline; } .prompt .todo { color:var(--dim); }
   canvas { width:100%; height:60px; display:block; background:#0c0e12; border-radius:8px; border:1px solid var(--line); margin-top:10px; }
   .settings { font:12px ui-monospace, Menlo, monospace; color:var(--dim); margin-top:6px; }
@@ -80,11 +80,14 @@
 
   <!-- ===== 1. Training ===== -->
   <section class="panel">
-    <h2><span class="num">1</span> Training</h2>
+    <h2 id="training-head" style="cursor:pointer"><span class="num">1</span> Training <span id="training-status"></span>
+      <span class="status" id="training-arrow" style="margin-left:auto;font-size:13px;font-weight:400"></span></h2>
+    <div id="training-body">
     <p class="note">Type the passage into the box while recording. The page logs which key you pressed and when, so the decoder can learn what each key sounds like. Typos are fine. Record at least one training session before a test run.</p>
     <div class="row" style="margin:12px 0 8px">
       <label class="small" for="reps">Repetitions</label>
       <select id="reps"><option>1</option><option>2</option><option selected>3</option></select>
+      <button id="new-prompt">New passage</button>
       <button id="edit-prompt">Edit passage</button>
     </div>
     <div class="mono prompt" id="prompt"></div>
@@ -94,6 +97,7 @@
       <button id="rec-training" class="primary" disabled>Record training</button>
       <span class="dot" id="dot-training"></span>
       <span class="status" id="clock-training"></span>
+    </div>
     </div>
     <div class="list" id="training-list"></div>
   </section>
@@ -113,7 +117,15 @@
 
 <script>
 const SR = 48000;
-const DEFAULT_PASSAGE = "The quick brown fox jumps over the lazy dog. I have absolutely no idea whether this experiment is going to work, but I would be genuinely impressed if it did. Sometimes the most interesting questions have surprisingly simple answers.";
+// Each passage uses every letter, the rare ones (j q x z k v) 3+ times, plus apostrophes,
+// commas and capitals, so the decoder sees every key it will need in a test run.
+const PASSAGES = [
+  "The quick brown fox jumps over the lazy dog. I'm not sure it's going to work, but we'll find out. Jack quietly boxed up six dozen jars of fizzy quince jam, and Max couldn't believe how heavy they were.",
+  "Pack my box with five dozen liquor jugs. We didn't expect the jazz quartet to play so quickly, yet they'd mixed in a vivid waltz. Zoe's jeep was parked outside, and the quiet kids weren't impressed.",
+  "Sphinx of black quartz, judge my vow. Jim's fox jumped over the frozen quarry, where Kevin's crew wasn't expecting anyone. Quick zebras jog past the wavy jade lake, and I'd hoped we'd join them.",
+];
+let passageIndex = 0;
+const DEFAULT_PASSAGE = PASSAGES[0];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pct = x => `${Math.round(x * 1000) / 10}%`;
@@ -227,6 +239,7 @@ async function stop() {
     await post(`/api/sessions/${id}/audio`, pcm.buffer);
     await post(`/api/sessions/${id}/check`, '');
     if (m === 'blind') openRun = id;
+    if (m === 'training') trainingOpen = null;
   } catch (err) { alert('Save failed: ' + err.message); }
   $(m === 'training' ? 'clock-training' : 'clock-test').textContent = '';
   setButtons();
@@ -247,6 +260,13 @@ function renderPrompt() {
 }
 $('typed').addEventListener('input', renderPrompt);
 $('reps').addEventListener('change', renderPrompt);
+$('new-prompt').onclick = () => {
+  if (mode === 'training') return;
+  passageIndex = (passageIndex + 1) % PASSAGES.length;
+  passage = PASSAGES[passageIndex];
+  $('prompt-edit').classList.add('hidden'); $('prompt').classList.remove('hidden'); $('edit-prompt').textContent = 'Edit passage';
+  renderPrompt();
+};
 $('edit-prompt').onclick = () => {
   const ed = $('prompt-edit'), editing = ed.classList.toggle('hidden') === false;
   if (editing) { ed.value = passage; $('edit-prompt').textContent = 'Save passage'; $('prompt').classList.add('hidden'); }
@@ -263,6 +283,15 @@ async function post(path, body) {
 async function load() {
   const rows = await (await fetch('/api/sessions')).json();
   const tr = rows.filter(r => r.mode === 'training'), te = rows.filter(r => r.mode === 'blind');
+  const good = tr.filter(r => (r.check?.recall ?? 0) >= .8);
+  const complete = good.length > 0;
+  if (trainingOpen === null) trainingOpen = !complete;          // first load: collapse if done
+  const open = trainingOpen || mode === 'training';
+  $('training-body').classList.toggle('hidden', !open);
+  $('training-status').innerHTML = complete
+    ? `<span class="chip good">Complete · ${good.reduce((a, r) => a + r.keys, 0)} keys</span>`
+    : tr.length ? '<span class="chip warn">Needs a better session</span>' : '';
+  $('training-arrow').textContent = complete ? (open ? 'Hide ▾' : 'Add more training ▸') : '';
   $('training-list').innerHTML = tr.map(r => {
     const c = r.check || {};
     const heard = c.recall != null ? `<span class="chip ${c.recall >= .8 ? 'good' : 'warn'}">${pct(c.recall)} of keys heard</span>` : '';
@@ -272,7 +301,7 @@ async function load() {
   $('test-list').innerHTML = te.map(r => {
     const chip = r.score ? `<span class="chip good">scored ${pct(r.score.char_similarity)}</span>`
       : r.guess_locked ? '<span class="chip blue">guess locked: reveal to score</span>'
-      : '<span class="chip">not decoded yet</span>';
+      : r.decoded ? '<span class="chip">decoded: lock a guess</span>' : '<span class="chip">not decoded yet</span>';
     return `<div class="item run" data-id="${r.id}"><div class="item-head" data-toggle="${r.id}">
       <span class="when">${when(r.id)}</span><span class="status">${r.seconds ?? '?'} s</span>${chip}
       <span class="status" style="margin-left:auto">${openRun === r.id ? '▾' : '▸'}</span></div>
@@ -280,6 +309,9 @@ async function load() {
   }).join('') || '<div class="empty">No test runs yet.</div>';
   if (openRun) renderRun(openRun);
 }
+
+let trainingOpen = null;
+$('training-head').onclick = () => { if (mode === 'training') return; trainingOpen = !$('training-body').classList.contains('hidden') ? false : true; load(); };
 
 $('test-list').addEventListener('click', e => {
   const t = e.target.closest('[data-toggle]'); if (!t) return;
@@ -295,6 +327,8 @@ async function renderRun(id) {
   slot.innerHTML = `<div class="steps">
     <div class="step">
       <h3><span class="n">Step 1</span> Decode the audio</h3>
+      ${d && d.quality ? `<p class="note" style="margin:0 0 6px">Found ${d.quality.presses_found} keypresses (training suggests ~${d.quality.presses_expected}) · average key confidence ${pct(d.quality.mean_key_confidence)} · trained on ${d.quality.training_keys} keys</p>
+        ${d.quality.warnings.map(w => `<p class="note" style="color:var(--warn);margin:0 0 6px">⚠ ${esc(w)}</p>`).join('')}` : ''}
       ${d ? `<div class="mono">${esc(d.text)}</div>
         <details><summary>Details: raw keys and per-word options (${d.presses} keypresses found)</summary>
           <p class="note">Raw keys: <code>${esc(d.raw)}</code></p>

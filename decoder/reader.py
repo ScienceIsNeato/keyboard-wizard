@@ -24,14 +24,21 @@ evidence has known failure modes:
 - Spaces are reliable, so word boundaries are usually right.
 - Letters are often wrong but the correct key is usually in the top 3 for that press.
 - Some presses are spurious (key releases, typo corrections), and some keys were missed.
-- ⇧ marks Shift (next letter capitalised). Apostrophes cannot be detected, so contractions
-  like "I'm" or "can't" show up as "im" / "cant" or similar.
+- ⇧ marks Shift (next letter capitalised) and ⌫ marks Backspace (deletes the previous
+  character, usually a typo the typist fixed). Keys never seen in training, often the
+  apostrophe, can't be detected, so "I'm" or "can't" may show up as "im" / "cant".
 - The dictionary options are only single-word guesses; the right word may be absent,
   especially for names, slang, or unusual words.
 
+You also get quality numbers for this decode. Use them to judge how far to trust the letters:
+when key confidence is high and there are no warnings, the top keys are usually right; when there
+are warnings or confidence is low, the evidence is weak.
+
 Use sentence-level context to pick the most plausible text that fits the evidence. Stay close
 to the evidence: don't invent content the presses can't support, and keep the same number of
-words unless the evidence clearly shows a merge or split. Punctuate and capitalise naturally.
+words unless the evidence clearly shows a merge or split. Where a word's evidence is too weak
+to support any real word, prefer the most likely option from the evidence over a fluent
+invention. Punctuate and capitalise naturally.
 
 Reply with the reconstruction only, inside <text></text> tags."""
 
@@ -46,8 +53,19 @@ def _evidence(decoded):
     return "\n".join(lines)
 
 
+def _quality(decoded):
+    q = decoded.get("quality")
+    if not q:
+        return ""
+    lines = [f"- Training: {q['training_keys']} labeled keys; {q['training_match_rate']:.0%} of logged training keys matched a sound",
+             f"- Keypresses found: {q['presses_found']} (training suggests about {q['presses_expected']})",
+             f"- Average confidence of the top key per press: {q['mean_key_confidence']:.0%}"]
+    lines += [f"- WARNING: {w}" for w in q["warnings"]] or ["- No warnings"]
+    return "Decode quality:\n" + "\n".join(lines) + "\n\n"
+
+
 def build_prompt(decoded, context=None):
-    msg = ("Each line is one word. 'keys' lists the top-3 candidate keys for each press, best "
+    msg = _quality(decoded) + ("Each line is one word. 'keys' lists the top-3 candidate keys for each press, best "
            "first. 'options' are dictionary words with relative likelihoods.\n\n"
            f"Raw decoder output:\n{decoded['raw']}\n\nPer-word evidence:\n{_evidence(decoded)}")
     if context:
