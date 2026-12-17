@@ -381,7 +381,7 @@ async function renderRun(id) {
         <div class="row" style="margin-top:8px">
           <select data-backend>${Object.entries(MODELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
           <label class="small"><input type="checkbox" data-ctx-toggle> Add personal context</label>
-          <input type="text" data-ctx class="hidden" placeholder="e.g. lives in Iowa, plays League of Legends">
+          <input type="text" data-ctx class="hidden" placeholder="e.g. a software developer who writes in British English">
         </div>
         <div class="row" style="margin-top:8px"><button class="primary" data-act="predict">Predict typed text</button></div>
         <div data-stages></div>`}

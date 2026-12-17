@@ -1,6 +1,6 @@
 # Keyboard audio experiment
 
-> **Personal, educational use only.** This project records keyboard sounds and tries to reconstruct the typed text. It exists to explore how much information ordinary sounds leak. Use it only on **your own typing**, on **your own devices**, with your own recordings.
+> **Personal, educational use only.** This project records keyboard sounds and tries to reconstruct the typed text. It exists to explore how much information ordinary sounds leak. Use it only on **your own typing**, on **your own devices**, with your own recordings. Using it to capture anyone else's keystrokes — corporate espionage, covert surveillance, or any other nefarious purpose — is **strictly forbidden**.
 >
 > - **Do not** use it to record, monitor or reconstruct anyone else's typing without their explicit, informed consent. Covertly capturing someone's keystrokes can violate wiretapping, eavesdropping, computer-misuse and privacy laws, as well as workplace and school policies.
 > - **Do not** use it to obtain passwords, PINs, messages or any other information you aren't entitled to, or for surveillance, harassment, or any unlawful or harmful purpose.
@@ -10,11 +10,11 @@
 >
 > The recorder app (record, decode, score) is documented in [app/README.md](app/README.md). Everything below describes the original exported experiment.
 
-Three recordings, two blind guesses, one trained acoustic run. This private archive contains the original sound, decoded audio, source files and transcripts. Keep it private if you share a demo. The recording names have been shortened to remove the street address. The audio files and embedded metadata are unchanged.
+Three recordings, two blind guesses, one trained acoustic run. The archive contains the original sound, decoded audio, source files and transcripts. The recordings are of a keyboard typing neutral test phrases. The audio files and their embedded metadata are unchanged from the original run.
 
 ## First look
 
-Open `results/13-raw.txt`, `results/13-guess.txt` and `results/13-original.txt` side by side. The first is the software output, the second is the interpretation committed in chat before the reveal, and the third is what Will typed.
+Open `results/13-raw.txt`, `results/13-guess.txt` and `results/13-original.txt` side by side. The first is the software output, the second is the interpretation committed in chat before the reveal, and the third is what I typed.
 
 From the extracted folder in Terminal, these commands use only Python's standard library.
 
@@ -49,7 +49,7 @@ I tested the rebuild on Linux with Python 3.12.16, FFmpeg 7.1.6 and the scientif
 
 Similarity is one minus Levenshtein edit distance divided by reference length. The character comparison includes spaces, punctuation and case. The raw output uses ^ for Shift and has no apostrophe class. The word comparison ignores periods, commas and case. Expanding each of two contractions to two words costs one substitution and one insertion per contraction. That leaves 39 original words matched in sequence out of 41.
 
-The 96.4% figure measures one language-assisted guess. I used acoustic predictions, alternative letters, timing, English context and prior knowledge that Will lives in Iowa. The local code reproduces the noisy string. The interpretation is preserved as text. There is no saved language model or automatic correction stage.
+The 96.4% figure measures one language-assisted guess. I used acoustic predictions, alternative letters, timing, English context and some general prior knowledge about the typist. The local code reproduces the noisy string. The interpretation is preserved as text. There is no saved language model or automatic correction stage.
 
 On recording 12 the first two repetitions supplied the labels for the third-pass check. Eight of 39 raw words matched exactly. This was a repeated paragraph with recording-specific boundaries. The pipeline also uses unlabeled features from the evaluation audio during normalization. These results do not estimate accuracy on a different session, keyboard or typist. The pasted texts describe the final strings and omit any deleted keystrokes.
 
